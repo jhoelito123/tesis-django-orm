@@ -1,0 +1,72 @@
+\chapter{Manual de Despliegue y Puesta en Marcha}
+\label{apendice:manual-despliegue}
+
+Este apéndice detalla el procedimiento técnico paso a paso para la instalación, configuración y puesta en marcha de la arquitectura completa del proyecto, la cual comprende el subsistema de interfaz de usuario (frontend), el motor de procesamiento backend con Django ORM, y la integración del modelo de IA (CodeT5) para la traducción automatizada de diagramas conceptuales.
+
+\section{Requisitos Previos del Entorno}
+Antes de iniciar el despliegue, el servidor de destino o la estación de trabajo local debe contar con las siguientes herramientas y dependencias instaladas:
+\begin{itemize}
+    \item \textbf{Sistema operativo:} Linux (Ubuntu 20.04+ recomendado), macOS o Windows (con WSL2).
+    \item \textbf{Python:} Versión 3.10 o superior (incluyendo \texttt{pip} y entornos virtuales \texttt{venv}).
+    \item \textbf{Node.js y npm:} Versión 16.x o superior (necesaria para el entorno de desarrollo del diagrama frontend).
+    \item \textbf{PostgreSQL:} Versión 14 o superior, configurada como Sistema de Gestión de Bases de Datos relacional.
+    \item \textbf{Git:} Herramienta de control de versiones para la clonación de repositorios.
+\end{itemize}
+
+\section{Despliegue del Subsistema Visual (Diagramador Entidad-Relación)}
+El módulo de interfaz gráfica permite al usuario modelar los diagramas conceptuales mediante componentes visuales.
+
+\begin{enumerate}
+    \item \textbf{Clonar el repositorio del sistema visual:}
+    \begin{verbatim}
+git clone https://github.com/jhoelito123/generate-django-orm.git
+cd generate-django-orm
+    \end{verbatim}
+    
+    \item \textbf{Instalar las dependencias de Node.js:}
+    \begin{verbatim}
+npm install
+    \end{verbatim}
+    
+    \item \textbf{Ejecutar el entorno de desarrollo local:}
+    \begin{verbatim}
+npm run dev
+    \end{verbatim}
+    El servicio estará disponible de manera predeterminada en \url{http://localhost:5173}.
+\end{enumerate}
+
+\section{Despliegue del Servicio y Motor de IA}
+El prototipo gestiona la lógica de negocio, la capa determinística de validación de esquemas y la inferencia mediante el modelo CodeT5.
+
+\begin{enumerate}
+    \item \textbf{Clonar el repositorio del servicio:}
+    \begin{verbatim}
+git clone https://github.com/jhoelito123/prototype2.git
+cd prototype2
+    \end{verbatim}
+    
+    \item \textbf{Crear y activar el entorno virtual de Python:}
+    \begin{verbatim}
+python -m venv venv
+source venv/bin/activate  # En Windows: venv\Scripts\activate
+    \end{verbatim}
+    
+    \item \textbf{Instalar las librerías requeridas:}
+    \begin{verbatim}
+pip install -r requirements.txt
+pip install -r requirements-service.txt
+    \end{verbatim}
+ \item \textbf{Iniciar el servicio backend mediante Uvicorn:}
+    Ejecute el servidor de la aplicación en el puerto asignado:
+    \begin{verbatim}
+uvicorn service.app:app --host 127.0.0.1 --port 3002
+    \end{verbatim}
+\end{enumerate}
+
+\section{Verificación y Uso del Sistema}
+Una vez que ambos servicios se encuentran activos:
+\begin{enumerate}
+    \item Acceda a la interfaz web del frontend (\url{http://localhost:5173}).
+    \item Diseñe o cargue un diagrama conceptual aplicando los patrones de modelado.
+    \item Invoque el proceso de generación para obtener los archivos de salida del sistema, listos para su integración en proyectos Django (incluyendo los módulos de modelos, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
+\end{enumerate}
