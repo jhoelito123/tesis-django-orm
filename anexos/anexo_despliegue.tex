@@ -1,23 +1,74 @@
 \chapter{Manual de Despliegue y Puesta en Marcha}
 \label{apendice:manual-despliegue}
 
-Este apéndice detalla el procedimiento técnico paso a paso para la instalación, configuración y puesta en marcha de la arquitectura completa del proyecto, la cual comprende el subsistema de interfaz de usuario (frontend), el motor de procesamiento backend con Django ORM, y la integración del modelo de IA (CodeT5) para la traducción automatizada de diagramas conceptuales.
+Este apéndice detalla el procedimiento técnico paso a paso para la instalación, configuración y puesta en marcha de la arquitectura completa del proyecto, abarcando desde el entrenamiento del modelo de lenguaje (Fine-Tuning con CodeT5) en la nube hasta la ejecución local del servicio backend y la interfaz de usuario.
 
 \section{Requisitos Previos del Entorno}
-Antes de iniciar el despliegue, el servidor de destino o la estación de trabajo local debe contar con las siguientes herramientas y dependencias instaladas:
+Antes de iniciar, la estación de trabajo y los servicios externos deben contar con las siguientes herramientas:
 \begin{itemize}
-    \item \textbf{Sistema operativo:} Linux (Ubuntu 20.04+ recomendado), macOS o Windows (con WSL2).
-    \item \textbf{Python:} Versión 3.10 o superior (incluyendo \texttt{pip} y entornos virtuales \texttt{venv}).
-    \item \textbf{Node.js y npm:} Versión 16.x o superior (necesaria para el entorno de desarrollo del diagrama frontend).
-    \item \textbf{PostgreSQL:} Versión 14 o superior, configurada como Sistema de Gestión de Bases de Datos relacional.
-    \item \textbf{Git:} Herramienta de control de versiones para la clonación de repositorios.
+    \item \textbf{Sistema operativo:} Linux (Ubuntu 20.04+), macOS o Windows (con WSL2).
+    \item \textbf{Python:} Versión 3.10 o superior (con \texttt{pip} y entornos virtuales \texttt{venv}).
+    \item \textbf{Node.js y npm:} Versión 16.x o superior (para el entorno del frontend).
+    \item \textbf{Google Colab / Cuenta de Google Drive:} Entorno necesario para la ejecución del entrenamiento del modelo mediante GPU.
+    \item \textbf{Git:} Control de versiones.
 \end{itemize}
 
-\section{Despliegue del Subsistema Visual (Diagramador Entidad-Relación)}
-El módulo de interfaz gráfica permite al usuario modelar los diagramas conceptuales mediante componentes visuales.
+latex
+\section{Configuración inicial del servicio}
+
+El servicio procesa el contrato semántico y utiliza el modelo previamente entrenado para generar automáticamente los archivos de persistencia correspondientes.
 
 \begin{enumerate}
-    \item \textbf{Clonar el repositorio del sistema visual:}
+    \item \textbf{Clonar el repositorio del servicio:}
+    \begin{verbatim}
+git clone https://github.com/jhoelito123/prototype2.git
+cd prototype2
+    \end{verbatim}
+
+    \item \textbf{Crear y activar el entorno virtual de Python:}
+    \begin{verbatim}
+python -m venv venv
+source venv/bin/activate  # En Windows: venv\Scripts\activate
+    \end{verbatim}
+
+    \item \textbf{Instalar las dependencias necesarias:}
+    \begin{verbatim}
+pip install -r requirements.txt
+pip install -r requirements-service.txt
+    \end{verbatim}
+\end{enumerate}
+
+
+\section{Entrenamiento y Fine-Tuning del Modelo (Google Colab)}
+
+Dado que el sistema requiere capacidades de traducción automatizada mediante un modelo de lenguaje ajustado a la tarea, el proceso de entrenamiento se realiza externamente utilizando Google Colab.
+
+\begin{enumerate}
+    \item \textbf{Generación del Dataset:} Ejecute el generador de datos ubicado en el directorio: \texttt{prototype2/generators/dataset\_generator.py}, encargado de construir automáticamente ejemplos sintéticos que relacionan esquemas de entidades y atributos con sus correspondientes declaraciones de campos en Django ORM. El proceso genera tres particiones: entrenamiento (\texttt{train.jsonl}), validación (\texttt{val.jsonl}) y prueba fuera de distribución (\texttt{test\_ood.jsonl}).
+
+    \item \textbf{Preparación del Entorno de Entrenamiento:} Cargue los archivos del dataset generados previamente (\texttt{train.jsonl}, \texttt{val.jsonl} y \texttt{test\_ood.jsonl}) en una carpeta de su unidad de Google Drive. Asimismo, cargue el cuaderno de entrenamiento ubicado en \texttt{trains/train\_codet5\_colab\_v6.ipynb}, preferiblemente en un directorio independiente. Organice estos recursos de manera que sean accesibles desde Google Colab para permitir la lectura de los datos y la ejecución del proceso de entrenamiento y evaluación del modelo CodeT5.
+
+    \item \textbf{Ejecución en Google Colab:}
+    \begin{itemize}
+        \item Acceda a Google Colab mediante el siguiente enlace: \url{https://colab.research.google.com/}.
+        \item Abra el cuaderno de entrenamiento, monte su unidad de Google Drive y configure el entorno de ejecución con aceleración por hardware mediante una GPU T4 o superior.
+        \item Ejecute las celdas secuencialmente para iniciar el proceso de \textit{Fine-Tuning} sobre la arquitectura base de CodeT5.
+    \end{itemize}
+
+    \item \textbf{Descarga del Modelo Entrenado:} Una vez finalizado el proceso de entrenamiento, descargue desde Google Drive el directorio que contiene los pesos y archivos de configuración del modelo resultante.
+
+    \item \textbf{Integración del Modelo Entrenado:} Descomprima el modelo obtenido en Google Colab y colóquelo dentro de la estructura de directorios del backend, en la ubicación esperada por el módulo de inferencia. Si es necesario, ajuste el nombre del directorio para que coincida con la ruta configurada en el servicio (por ejemplo, \texttt{codet5-django-v6/}).
+
+    \item \textbf{Iniciar el Servicio Backend mediante Uvicorn:} Ejecute el servidor de la aplicación desde el directorio raíz del proyecto, especificando el host y el puerto correspondientes:
+    \begin{verbatim}
+uvicorn service.app:app --host 127.0.0.1 --port 3002
+    \end{verbatim}
+\end{enumerate}
+
+
+\section{Despliegue del Subsistema Visual (Diagramador Entidad-Relación)}
+\begin{enumerate}
+    \item \textbf{Clonar el repositorio del Diagramador:}
     \begin{verbatim}
 git clone https://github.com/jhoelito123/generate-django-orm.git
 cd generate-django-orm
@@ -32,41 +83,13 @@ npm install
     \begin{verbatim}
 npm run dev
     \end{verbatim}
-    El servicio estará disponible de manera predeterminada en \url{http://localhost:5173}.
+    El servicio de interfaz estará disponible en \url{http://localhost:5173}.
 \end{enumerate}
 
-\section{Despliegue del Servicio y Motor de IA}
-El prototipo gestiona la lógica de negocio, la capa determinística de validación de esquemas y la inferencia mediante el modelo CodeT5.
-
+\section{Verificación y Operación del Sistema}
+Una vez activos el servicio backend y el frontend:
 \begin{enumerate}
-    \item \textbf{Clonar el repositorio del servicio:}
-    \begin{verbatim}
-git clone https://github.com/jhoelito123/prototype2.git
-cd prototype2
-    \end{verbatim}
-    
-    \item \textbf{Crear y activar el entorno virtual de Python:}
-    \begin{verbatim}
-python -m venv venv
-source venv/bin/activate  # En Windows: venv\Scripts\activate
-    \end{verbatim}
-    
-    \item \textbf{Instalar las librerías requeridas:}
-    \begin{verbatim}
-pip install -r requirements.txt
-pip install -r requirements-service.txt
-    \end{verbatim}
- \item \textbf{Iniciar el servicio backend mediante Uvicorn:}
-    Ejecute el servidor de la aplicación en el puerto asignado:
-    \begin{verbatim}
-uvicorn service.app:app --host 127.0.0.1 --port 3002
-    \end{verbatim}
-\end{enumerate}
-
-\section{Verificación y Uso del Sistema}
-Una vez que ambos servicios se encuentran activos:
-\begin{enumerate}
-    \item Acceda a la interfaz web del frontend (\url{http://localhost:5173}).
-    \item Diseñe o cargue un diagrama conceptual aplicando los patrones de modelado.
-    \item Invoque el proceso de generación para obtener los archivos de salida del sistema, listos para su integración en proyectos Django (incluyendo los módulos de modelos, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
+    \item Acceda al diagrama web en \url{http://localhost:5173}.
+    \item Valide la comunicación enviando un contrato semántico para comprobar que el servicio en el puerto 3002 realiza la inferencia utilizando el modelo CodeT5 personalizado.
+    \item Obtenga los archivos generados (\texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
 \end{enumerate}
