@@ -1,0 +1,29 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Diagrama de componentes: Servicio generador
+
+System_Ext(designer, "Idioms Designer", "Editor visual de diagramas E-R")
+ContainerDb_Ext(model, "Archivos del modelo CodeT5", "Sistema de archivos", "CodeT5 ajustado")
+
+Container_Boundary(service, "Servicio generador") {
+    Component(api, "API HTTP", "FastAPI: app.py, core.py", "Rutas /generate y /health; valida la petición, aplica límites y vigila el estado del modelo")
+    Component(pipeline, "Orquestador", "pipeline.py", "Encadena las etapas, informa la etapa que falla y devuelve los archivos en memoria")
+    Component(mapping, "Mapeo determinístico", "contract.py, keys.py, plans.py", "Valida el contrato, calcula PK y propagación de llaves, traduce los idioms a campos y arma models.py")
+    Component(provider, "Proveedor de campos CodeT5", "codet5_fields.py, prompts.py", "Arma los prompts (troceo y lotes), consulta el modelo y devuelve una línea de campo por atributo")
+    Component(table, "Proveedor por tabla de tipos", "typemap.py", "Alternativa sin modelo: el campo sale del tipo del atributo")
+    Component(check, "Validador de campos", "fields_check.py", "Comprueba cantidad, nombres, orden y tipo de lo que devolvió el proveedor")
+    Component(templates, "Plantillas de apoyo", "idiom_constraints.py, idiom_sequences.py", "Código fijo que se entrega junto a models.py: FK compuesta e id secuencial")
+}
+
+Rel(designer, api, "Envía semantic.json y recibe los archivos", "HTTP/JSON")
+Rel(api, pipeline, "Delega la generación")
+Rel(pipeline, mapping, "Valida, calcula claves y relaciones; ensambla models.py")
+Rel(pipeline, provider, "Pide los campos de los atributos")
+Rel(pipeline, table, "O usa la tabla de tipos")
+Rel(provider, model, "Carga el modelo y lo consulta")
+Rel(pipeline, check, "Valida los campos recibidos")
+Rel(pipeline, templates, "Añade los archivos de apoyo que hagan falta")
+
+SHOW_LEGEND()
+@enduml

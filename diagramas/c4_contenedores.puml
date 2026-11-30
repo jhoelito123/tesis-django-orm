@@ -1,0 +1,19 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Diagrama de contenedores: Django Generator
+
+LAYOUT_LEFT_RIGHT()
+
+System_Ext(designer, "Idioms Designer", "Editor visual de diagramas E-R; su cliente (djangoCodegen.ts) llama al generador")
+
+System_Boundary(generator, "Django Generator") {
+    Container(service, "Servicio generador", "Python, FastAPI", "API HTTP que recibe el modelo E-R, orquesta la traducción y devuelve los archivos de Django")
+    ContainerDb(model, "Archivos del modelo CodeT5", "Sistema de archivos, PyTorch / Transformers", "CodeT5 ajustado (~800 MB) que traduce los atributos de cada entidad a campos de Django. No genera claves primarias ni foráneas")
+}
+
+Rel(designer, service, "Envía el modelo E-R (semantic.json) y recibe los archivos generados", "HTTP/JSON, POST /generate")
+Rel(service, model, "Carga el modelo y consulta los campos de los atributos de cada entidad", "PyTorch / Transformers")
+
+SHOW_LEGEND()
+@enduml

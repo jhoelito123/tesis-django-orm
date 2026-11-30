@@ -22,6 +22,55 @@ Ambos componentes interactúan exclusivamente mediante el intercambio de estruct
     \label{fig:arquitectura-hibrida-p2}
 \end{figure}
 
+\newpage
+\subsection{Arquitectura del Sistema (Modelo C4)}
+\label{subsec:arquitectura-c4}
+
+Con el propósito de documentar la arquitectura de software de manera clara, jerárquica y estandarizada, se adopta la notación del modelo C4 (\textit{Context, Containers, Components, and Code}). Esta metodología permite visualizar la solución desde una perspectiva macroscópica de interacción con el entorno hasta el desglose interno de sus módulos de procesamiento.
+
+\subsubsection{Simbología y Convenciones Gráficas}
+Para facilitar la lectura de los diagramas arquitectónicos presentados en esta sección, la Tabla~\ref{tab:leyenda-c4} establece el significado semántico de los elementos y códigos de color empleados conforme al estándar de notación C4.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Leyenda de elementos y código de colores utilizados en los diagramas C4.}
+    \label{tab:leyenda-c4}
+    \begin{tabular}{|p{3.5cm}|p{3.4cm}|p{7.3cm}|}
+        \hline
+        \textbf{Elemento} & \textbf{Muestra Visual} & \textbf{Significado en la Arquitectura} \\
+        \hline
+        \textbf{Actor / Persona} & \colorbox{c4Persona}{\rule{0.45cm}{0.45cm}} \small Azul oscuro & Rol de usuario humano que interactúa directamente con las interfaces del sistema. \\
+        \hline
+        \textbf{Sistema Principal} & \colorbox{c4Sistema}{\rule{0.45cm}{0.45cm}} \small Azul medio & Sistema de software desarrollado como núcleo de este proyecto de grado (\textit{Django Generator}). \\
+        \hline
+        \textbf{Sistema Externo} & \fcolorbox{c4BordeExterno}{c4Externo}{\rule{0.42cm}{0.42cm}} \small Gris & Herramientas, aplicaciones o motores de bases de datos externos con los que se integra el sistema. \\
+        \hline
+        \textbf{Relación / Flujo} & \texttt{--{}>} \small Línea punteada & Dirección de la dependencia, comunicación o intercambio de artefactos entre elementos. \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsubsection{Nivel 1: Diagrama de Contexto del Sistema}
+\label{subsec:c4-contexto}
+
+El diagrama de contexto (Figura~\ref{fig:c4-contexto}) sitúa al sistema desarrollado dentro de su ecosistema operativo, identificando al usuario principal y las fronteras con los sistemas externos que intervienen en el ciclo de vida del modelado y la persistencia de datos.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{diagramas/c4_contexto.PNG}
+    \caption{Diagrama de Contexto (Nivel 1 - Modelo C4) del sistema \textit{Django Generator}.}
+    \label{fig:c4-contexto}
+\end{figure}
+
+Como se ilustra en la Figura~\ref{fig:c4-contexto}, la interacción entre los actores y sistemas se articula mediante el siguiente flujo:
+
+\begin{itemize}
+    \item \textbf{Diseñador de modelos ER (Actor):} Representa al desarrollador o arquitecto de software con conocimientos en modelado Entidad-Relación que inicia el diseño conceptual de la base de datos e integra posteriormente los artefactos generados en su aplicación destino.
+    \item \textbf{Idioms Designer (Sistema Externo):} Herramienta visual de diagramación donde el usuario construye el esquema conceptual aplicando patrones estructurales (\textit{Idioms}). Este sistema serializa el diagrama en una representación intermedia (\texttt{semantic.json}) y la envía al generador para recibir de vuelta los archivos de código fuente.
+    \item \textbf{Django Generator (Sistema Principal):} Constituye el núcleo desarrollado en esta investigación. Encapsula la lógica híbrida (determinística y basada en aprendizaje profundo) responsable de interpretar la representación semántica y traducirla automáticamente en archivos válidos para Django ORM (\texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
+    \item \textbf{Proyecto Django del usuario y PostgreSQL (Sistemas Externos):} Representan el entorno de destino donde el diseñador incorpora los archivos generados. A través del motor de migraciones de Django (\texttt{makemigrations} y \texttt{migrate}), las definiciones orientadas a objetos se materializan finalmente en tablas, claves y restricciones físicas dentro del gestor PostgreSQL.
+\end{itemize}
+
 \subsection{Evolución del modelo de IA y Dataset v6}
 \label{subsec:p2-dataset-v6}
 
