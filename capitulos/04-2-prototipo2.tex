@@ -91,6 +91,29 @@ La distribución de responsabilidades y flujos entre contenedores se organiza de
     \item \textbf{Archivos del modelo CodeT5 (Contenedor en sistema de archivos con PyTorch/Transformers):} Almacena los pesos y recursos del modelo ajustado (\textit{fine-tuned}), encargado exclusivamente de traducir los atributos de cada entidad a campos de Django ORM, sin generar claves primarias ni foráneas.
 \end{itemize}
 
+\subsubsection{Nivel 3: Diagrama de Componentes del Servicio Generador}
+\label{subsec:c4-componentes}
+
+El diagrama de componentes (Figura~\ref{fig:c4-componentes}) detalla la organización interna del contenedor \textit{Servicio generador}, evidenciando la separación de responsabilidades entre la exposición HTTP, la orquestación del flujo, el procesamiento determinístico, la inferencia con CodeT5 y la validación de resultados.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{diagramas/c4_componentes.PNG}
+    \caption{Diagrama de Componentes (Nivel 3 - Modelo C4) del \textit{Servicio generador}.}
+    \label{fig:c4-componentes}
+\end{figure}
+
+La arquitectura interna del servicio se estructura en los siguientes componentes:
+
+\begin{itemize}
+    \item \textbf{API HTTP (\texttt{app.py}, \texttt{core.py}):} Expone los \textit{endpoints} \texttt{/generate} y \texttt{/health} mediante FastAPI, valida las solicitudes entrantes, aplica límites de uso, supervisa el estado del modelo y delega la generación al orquestador.
+    \item \textbf{Orquestador (\texttt{pipeline.py}):} Coordina la secuencia de etapas de traducción, registra o informa la etapa en caso de error y retorna los archivos generados en memoria.
+    \item \textbf{Mapeo determinístico (\texttt{contract.py}, \texttt{keys.py}, \texttt{plans.py}):} Verifica el cumplimiento del contrato semántico, resuelve claves primarias y propagación de relaciones, traduce los \textit{idioms} a campos y construye la estructura principal de \texttt{models.py}.
+    \item \textbf{Proveedor de campos CodeT5 (\texttt{codet5\_fields.py}, \texttt{prompts.py}):} Construye las instrucciones (\textit{prompts}) mediante segmentación y lotes, consulta el modelo ajustado en el sistema de archivos y devuelve una línea de código de campo por atributo.
+    \item \textbf{Validador de campos (\texttt{fields\_check.py}):} Verifica que la salida devuelta por el proveedor coincida en cantidad, nombres, orden y tipo esperado con los atributos solicitados.
+    \item \textbf{Plantillas de apoyo (\texttt{idiom\_constraints.py}, \texttt{idiom\_sequences.py}):} Incorpora los módulos complementarios de soporte asociados a claves foráneas compuestas e identificadores secuenciales que acompañan a \texttt{models.py}.
+\end{itemize}
+
 \subsection{Evolución del modelo de IA y Dataset v6}
 \label{subsec:p2-dataset-v6}
 
