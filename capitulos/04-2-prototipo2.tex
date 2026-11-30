@@ -71,6 +71,26 @@ Como se ilustra en la Figura~\ref{fig:c4-contexto}, la interacción entre los ac
     \item \textbf{Proyecto Django del usuario y PostgreSQL (Sistemas Externos):} Representan el entorno de destino donde el diseñador incorpora los archivos generados. A través del motor de migraciones de Django (\texttt{makemigrations} y \texttt{migrate}), las definiciones orientadas a objetos se materializan finalmente en tablas, claves y restricciones físicas dentro del gestor PostgreSQL.
 \end{itemize}
 
+\subsubsection{Nivel 2: Diagrama de Contenedores del Sistema}
+\label{subsec:c4-contenedores}
+
+El diagrama de contenedores (Figura~\ref{fig:c4-contenedores}) descompone la frontera del sistema \textit{Django Generator} para mostrar las unidades ejecutables y artefactos de almacenamiento que intervienen en la traducción del esquema conceptual, así como los protocolos y responsabilidades de cada parte.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{diagramas/c4_contenedores.PNG}
+    \caption{Diagrama de Contenedores (Nivel 2 - Modelo C4) del sistema \textit{Django Generator}.}
+    \label{fig:c4-contenedores}
+\end{figure}
+
+La distribución de responsabilidades y flujos entre contenedores se organiza de la siguiente manera:
+
+\begin{itemize}
+    \item \textbf{Idioms Designer (Sistema Externo):} Inicia la comunicación mediante peticiones \texttt{HTTP/JSON}, enviando la representación conceptual (\texttt{semantic.json}) y recibiendo los archivos generados para su posterior integración.
+    \item \textbf{Servicio generador (Contenedor Python / FastAPI):} Expone la API HTTP que recibe el modelo E-R, coordina el flujo de traducción, consulta los atributos de cada entidad y ensambla los archivos de salida para Django.
+    \item \textbf{Archivos del modelo CodeT5 (Contenedor en sistema de archivos con PyTorch/Transformers):} Almacena los pesos y recursos del modelo ajustado (\textit{fine-tuned}), encargado exclusivamente de traducir los atributos de cada entidad a campos de Django ORM, sin generar claves primarias ni foráneas.
+\end{itemize}
+
 \subsection{Evolución del modelo de IA y Dataset v6}
 \label{subsec:p2-dataset-v6}
 
