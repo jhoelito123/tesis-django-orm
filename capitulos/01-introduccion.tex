@@ -50,9 +50,9 @@ Desarrollar un Módulo de Traducción para el ORM de Django, a través de un med
 El alcance del presente proyecto comprende los siguientes aspectos técnicos y funcionales:
 \begin{itemize}
     \item \textbf{Integración con el diagramador:} El sistema procesa exclusivamente las representaciones semánticas derivadas de la gramática de \textit{idioms} definida para el modelado conceptual específico del proyecto.
-    \item \textbf{Generación para Django ORM:} El mapeo y la traducción de código están acotados de manera exclusiva al framework Django (en su versión compatible con Python 3.x), abarcando la definición de modelos, campos y relaciones.
+    \item \textbf{Generación para Django ORM:} El mapeo y la traducción de código están acotados de manera exclusiva al \textit{framework} Django (mínimo Django $\ge$ 5.2 por el uso de \texttt{CompositePrimaryKey}, probado con Django 6.1.3 y Python 3.12.10), abarcando la definición de modelos, campos y relaciones.
     \item \textbf{Soporte de Patrones:} Se contempla la traducción de entidades, atributos y los patrones relacionales formales (clasificación, composición, maestro-detalle, reflexivos, reflexivos con historia y generalización IS-A).
-    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio backend en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}).
+    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio \textit{backend} en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}), sobre un stack de referencia compuesto por Python 3.12.10, Django $\ge$ 5.2 (probado con 6.1.3), PostgreSQL 16, PyTorch 2.x y \texttt{transformers} 4.57.6.
     \item \textbf{Evaluación Experimental:} El sistema se evaluó empíricamente con conjuntos de entrenamiento, validación y prueba fuera de distribución (OOD) bajo una metodología de prototipos evolutivos.
 \end{itemize}
 

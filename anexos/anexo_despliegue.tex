@@ -1,14 +1,16 @@
 \chapter{Manual de Despliegue y Puesta en Marcha}
 \label{apendice:manual-despliegue}
 
-Este apéndice detalla el procedimiento técnico paso a paso para la instalación, configuración y puesta en marcha de la arquitectura completa del proyecto, abarcando desde el entrenamiento del modelo de lenguaje (Fine-Tuning con CodeT5) en la nube hasta la ejecución local del servicio backend y la interfaz de usuario.
+Este apéndice detalla el procedimiento técnico paso a paso para la instalación, configuración y puesta en marcha de la arquitectura completa del proyecto, abarcando desde el entrenamiento del modelo de lenguaje (Fine-Tuning con CodeT5) en la nube hasta la ejecución local del servicio backend, la interfaz de usuario y la validación del código generado en Django con PostgreSQL.
 
 \section{Requisitos Previos del Entorno}
 Antes de iniciar, la estación de trabajo y los servicios externos deben contar con las siguientes herramientas:
 \begin{itemize}
     \item \textbf{Sistema operativo:} Linux (Ubuntu 20.04+), macOS o Windows (con WSL2).
-    \item \textbf{Python:} Versión 3.10 o superior (con \texttt{pip} y entornos virtuales \texttt{venv}).
-    \item \textbf{Node.js y npm:} Versión 16.x o superior (para el entorno del frontend).
+    \item \textbf{Python:} Versión 3.12.10 (recomendada; mínimo 3.10 con \texttt{pip} y entornos virtuales \texttt{venv}).
+    \item \textbf{Node.js y npm:} Versión 18.x o superior (requerido por Vite 5.4 para el entorno del \textit{frontend}).
+    \item \textbf{Django:} Versión $\ge$ 5.2 (necesaria por el soporte de \texttt{CompositePrimaryKey}; probado con Django 6.1.3).
+    \item \textbf{PostgreSQL:} Versión 16 (para la creación de la base de datos y prueba de migraciones del modelo generado).
     \item \textbf{Google Colab / Cuenta de Google Drive:} Entorno necesario para la ejecución del entrenamiento del modelo mediante GPU.
     \item \textbf{Git:} Control de versiones.
 \end{itemize}
@@ -85,10 +87,28 @@ npm run dev
     El servicio de interfaz estará disponible en \url{http://localhost:5173}.
 \end{enumerate}
 
-\section{Verificación y Operación del Sistema}
-Una vez activos el servicio backend y el frontend:
+\section{Verificación, Operación y Prueba en Django con PostgreSQL}
+Una vez activos el servicio backend y el \textit{frontend}:
 \begin{enumerate}
     \item Acceda al diagrama web en \url{http://localhost:5173}.
     \item Valide la comunicación enviando un contrato semántico para comprobar que el servicio en el puerto 3002 realiza la inferencia utilizando el modelo CodeT5 personalizado.
     \item Obtenga los archivos generados (\texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
+    \item \textbf{Crear la base de datos en PostgreSQL 16:} Cree una base de datos dedicada (por ejemplo, \texttt{tesis\_django\_test}) y un usuario con permisos sobre ella desde el cliente \texttt{psql}:
+    \begin{verbatim}
+CREATE DATABASE tesis_django_test;
+CREATE USER tesis_user WITH PASSWORD 'tu_password';
+GRANT ALL PRIVILEGES ON DATABASE tesis_django_test TO tesis_user;
+    \end{verbatim}
+    \item \textbf{Preparar el proyecto de prueba en Django ($\ge$ 5.2):} En un directorio de prueba independiente con su entorno virtual activo (con Django $\ge$ 5.2 / 6.1.3 y el adaptador de PostgreSQL instalado), inicialice el proyecto y la aplicación:
+    \begin{verbatim}
+django-admin startproject prueba_orm
+cd prueba_orm
+python manage.py startapp modelo_generado
+    \end{verbatim}
+    \item \textbf{Integrar los archivos y configurar \texttt{settings.py}:} Copie \texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py} dentro de \texttt{modelo\_generado/}. Luego, en \texttt{prueba\_orm/settings.py}, registre \texttt{'modelo\_generado'} en \texttt{INSTALLED\_APPS} y configure \texttt{DATABASES} apuntando a \texttt{tesis\_django\_test} en PostgreSQL 16.
+    \item \textbf{Generar y aplicar migraciones:} Ejecute los comandos de migración de Django para validar el esquema en PostgreSQL:
+    \begin{verbatim}
+python manage.py makemigrations
+python manage.py migrate
+    \end{verbatim}
 \end{enumerate}
