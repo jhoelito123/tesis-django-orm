@@ -192,3 +192,37 @@ Git es un sistema de control de versiones distribuido que rastrea los cambios en
 
 \paragraph{Entorno de Desarrollo Integrado (IDE) y Entorno Virtual}
 Se emplean entornos de desarrollo como Visual Studio Code o PyCharm para la escritura, depuración y análisis estático del código en Python y TypeScript, junto con entornos virtuales (\texttt{venv} o \texttt{conda}) para aislar las dependencias del servicio, del modelo y de las pruebas.
+
+\section{Definiciones}
+\label{sec:definiciones}
+
+Este glosario incluye los conceptos técnicos fundamentales del Área de Bases de Datos, la Ingeniería de Lenguajes, el \textit{Machine Learning} aplicado a código y las tecnologías de desarrollo web, esenciales para la comprensión del sistema propuesto.
+
+\subsection{Conceptos de Ingeniería de Lenguajes y Parsing}
+\label{subsec:def-lenguajes-parsing}
+
+\begin{itemize}
+    \item \textbf{Gramática de \textit{Idioms}:} Conjunto formal de reglas que define la estructura sintáctica del lenguaje de modelado de datos utilizado en el Diagramador. Estas reglas establecen cómo deben expresarse las descripciones del diseño Entidad-Relación (E-R) para que puedan ser procesadas por el analizador.
+    \item \textbf{Árbol de Análisis (\textit{Parse Tree}):} Estructura jerárquica generada por el analizador sintáctico de ANTLR4, que representa la estructura gramatical de la entrada escrita en \textit{Idioms}. Este árbol conserva la información necesaria para recorrer los elementos reconocidos por la gramática y constituye la entrada que procesa el componente \texttt{CodeT5InputBuilder}.
+    \item \textbf{\textit{Parser} / Analizador Sintáctico:} Componente de software generado por ANTLR4 a partir de la gramática de \textit{Idioms}. Su función es analizar la entrada y comprobar que cumple las reglas sintácticas definidas, produciendo un árbol de análisis (\textit{Parse Tree}). Las verificaciones de carácter semántico se realizan posteriormente mediante el componente \texttt{contract.py}.
+    \item \textbf{Representación Semántica Intermedia (\texttt{semantic.json}):} Estructura de datos generada por el componente \texttt{CodeT5InputBuilder} mediante el recorrido del árbol de análisis. Organiza la información del modelo conceptual en una representación estructurada que posteriormente es sometida a verificaciones semánticas mediante \texttt{contract.py}.
+\end{itemize}
+
+\subsection{Conceptos de Inteligencia Artificial y Generación de Código}
+\label{subsec:def-ia-codigo}
+
+\begin{itemize}
+    \item \textbf{CodeT5:} Modelo de lenguaje preentrenado basado en la arquitectura \textit{Transformer} (codificador-decodificador), especializado en la comprensión y generación de código fuente con consciencia de identificadores \cite{wang2021codet5}.
+    \item \textbf{Ajuste Fino (\textit{Fine-tuning}):} Proceso de reentrenamiento supervisado de un modelo de lenguaje preentrenado utilizando un conjunto de datos específico del dominio, permitiendo especializar su capacidad de traducción hacia la estructura de Django ORM.
+    \item \textbf{Arquitectura Híbrida:} Patrón de diseño de software que combina modelos estocásticos (como las redes neuronales para la generación de entidades) con motores determinísticos basados en reglas formales (para el procesamiento exacto de relaciones).
+\end{itemize}
+
+\subsection{Conceptos de Persistencia, ORM y Plataforma}
+\label{subsec:def-persistencia-orm}
+
+\begin{itemize}
+    \item \textbf{ORM (Mapeo Objeto-Relacional):} Técnica de programación que proporciona una capa de abstracción entre un SGBD Relacional y un lenguaje de programación Orientado a Objetos (Python), permitiendo interactuar con la BD usando objetos, clases y métodos.
+    \item \textbf{Capa de Persistencia:} El segmento de código y la infraestructura (la BD) dedicados exclusivamente a la gestión de datos, incluyendo su almacenamiento, recuperación y mantenimiento a largo plazo.
+    \item \textbf{Restricción de Integridad:} Regla aplicada a los datos o las relaciones de la BD para garantizar que la información sea válida y coherente (ej., \texttt{unique=True}, \texttt{on\_delete=CASCADE}).
+    \item \textbf{FastAPI:} \textit{Framework} web moderno y de alto rendimiento basado en Python, utilizado para construir el servicio \textit{backend} desacoplado que expone el motor de traducción y procesa las peticiones del cliente.
+\end{itemize}
