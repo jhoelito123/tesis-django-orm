@@ -1,5 +1,5 @@
 @startuml
-skinparam roundcorner 15
+skinparam roundcorner 12
 skinparam linetype ortho
 skinparam shadowing false
 skinparam class {
@@ -7,20 +7,19 @@ skinparam class {
     BorderColor black
     ArrowColor black
 }
-
 hide circle
 hide empty members
 
-entity "E" as E {
-    # E_ID
+entity "Empleado" as Empleado {
+    # empleado_id
 }
 
-entity "F" as F {
-    # F_ID
+entity "HistorialSupervision" as Historial {
+    # historial_id
+    # fecha_inicio
+    # fecha_fin
 }
 
-E ..{ F : "entidad 1  \n  se relaciona con  "
-
-E ..{ F : "entidad 2  \n  se relaciona con  "
-
+Empleado ..|{ Historial : "registra historial /\npertenece a"
+Historial }|.. Empleado : "asigna supervisor /\nes supervisor en"
 @enduml

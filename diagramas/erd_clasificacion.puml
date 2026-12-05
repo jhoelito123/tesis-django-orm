@@ -1,17 +1,22 @@
 @startuml
-skinparam roundcorner 15
+skinparam roundcorner 12
 skinparam linetype ortho
 skinparam shadowing false
+skinparam class {
+    BackgroundColor white
+    BorderColor black
+    ArrowColor black
+}
 hide circle
+hide empty members
 
-entity "A" as A {
-    # A_ID
+entity "Persona" as Persona {
+    # persona_id
 }
 
-entity "B" as B {
-    # B_ID
+entity "Ciudad" as Ciudad {
+    # ciudad_id
 }
 
-A }o--|| B : "es clasificado por\nclasifica a"
-
+Persona }-- Ciudad : "tiene nacionalidad    \nes clasificada por"
 @enduml

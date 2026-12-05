@@ -1,5 +1,5 @@
 @startuml
-skinparam roundcorner 15
+skinparam roundcorner 12
 skinparam linetype ortho
 skinparam shadowing false
 skinparam class {
@@ -7,16 +7,17 @@ skinparam class {
     BorderColor black
     ArrowColor black
 }
-
 hide circle
 hide empty members
 
-entity "H" as H
-
-entity "I" as I {
-    # I_ID
+entity "Vehiculo" as Vehiculo {
+    # vehiculo_id
 }
 
-H ||.. I : "is a  "
+entity "Automovil" as Automovil
 
+entity "Motocicleta" as Motocicleta
+
+Automovil --|| Vehiculo : "es un"
+Motocicleta --|| Vehiculo : "es un"
 @enduml

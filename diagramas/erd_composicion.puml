@@ -1,5 +1,5 @@
 @startuml
-skinparam roundcorner 15
+skinparam roundcorner 12
 skinparam linetype ortho
 skinparam shadowing false
 skinparam class {
@@ -7,21 +7,19 @@ skinparam class {
     BorderColor black
     ArrowColor black
 }
-
 hide circle
 hide empty members
 
-entity "A" as A {
-    # A_ID
+entity "Pedido" as Pedido {
+    # pedido_id
 }
 
-entity "B" as B
+entity "ItemPedido" as ItemPedido
 
-entity "C" as C {
-    # C_ID
+entity "Producto" as Producto {
+    # producto_id
 }
 
-A ||--|{B : "compone a "
-B }|--|| C : "es compuesto de "
-
+Pedido --|{ ItemPedido : "compone / está compuesto por"
+ItemPedido }|-- Producto : "referencia / es referenciado por"
 @enduml
