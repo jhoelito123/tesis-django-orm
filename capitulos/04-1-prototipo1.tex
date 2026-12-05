@@ -22,11 +22,11 @@ La interacción entre estas tecnologías permitió establecer el flujo general d
 \subsection{Construcción de la representación semántica}
 \label{subsec:p1-representacion-semantica}
 
-Como parte del desarrollo del primer prototipo, se estableció una representación semántica intermedia que permitiera separar el análisis del lenguaje \textit{Idioms} del proceso posterior de generación de código. Esta representación organizó la información obtenida en una estructura independiente del lenguaje de programación de destino.
+Como parte del desarrollo del primer prototipo, se estableció una representación semántica intermedia que permitiera separar el análisis del lenguaje \textit{Idioms} del proceso posterior de generación de código. Esta representación organiza la información obtenida del modelo conceptual en una estructura independiente del lenguaje de programación de destino.
 
-El proceso inicia con la definición de un modelo utilizando la sintaxis de \textit{Idioms}. Este es procesado mediante ANTLR4 para realizar el análisis léxico y sintáctico. A partir de este procesamiento se desarrolló el componente \texttt{CodeT5InputBuilder.ts} en TypeScript, el cual extiende el \textit{listener} generado por ANTLR4 y recorre el Árbol Sintáctico Abstracto (\textit{AST}).
+El proceso inicia con la definición de un modelo utilizando la sintaxis de \textit{Idioms}. Este es procesado mediante ANTLR4, que realiza el análisis léxico y sintáctico a partir de la gramática definida para el lenguaje y genera un árbol de análisis (\textit{Parse Tree}). A partir de este resultado, se desarrolló el componente \texttt{CodeT5InputBuilder.ts} en TypeScript, el cual extiende el \textit{listener} generado por ANTLR4 y recorre los nodos del árbol de análisis para recuperar y organizar la información correspondiente a las entidades, sus atributos y las relaciones del modelo conceptual.
 
-La información obtenida es posteriormente serializada en formato JSON en el archivo \texttt{semantic.json} (véase Anexo~\ref{anx:codigo-builder}), estructurado principalmente en dos componentes: \texttt{entities} y \texttt{relations}. Un ejemplo simplificado de esta representación se muestra a continuación:
+La información recopilada por este componente es posteriormente estructurada y serializada en formato JSON en el archivo \texttt{semantic.json} (véase Anexo~\ref{anx:codigo-builder}). Esta representación constituye una estructura semántica intermedia organizada principalmente en dos componentes: \texttt{entities} y \texttt{relations}. Su contenido es sometido posteriormente a las verificaciones semánticas correspondientes mediante el componente \texttt{contract.py}, que comprueba el cumplimiento de las condiciones establecidas para el modelo conceptual. Un ejemplo simplificado de esta representación se muestra a continuación:
 
 \begin{verbatim}
 {

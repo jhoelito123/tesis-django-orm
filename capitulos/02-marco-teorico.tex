@@ -184,7 +184,7 @@ Este apartado describe las herramientas de software de apoyo que son fundamental
 \paragraph{ANTLR (ANother Tool for Language Recognition)}
 ANTLR es un generador de \textit{parsers} de código abierto, diseñado para construir analizadores léxicos (\textit{lexers}), sintácticos (\textit{parsers}) y recorredores de árboles (\textit{tree-walkers}) a partir de una gramática formal \cite{parr2013definitive}. En el ámbito de la ingeniería de software, esta herramienta se utiliza para procesar Lenguajes Específicos de Dominio (\textit{DSLs}), transformando representaciones textuales o visuales abstractas en estructuras de datos procesables \cite{fowler2010dsl}. 
 
-En la presente arquitectura, ANTLR cumple el rol crítico de procesar la gramática de \textit{Idioms} y construir el Árbol Sintáctico Abstracto (\textit{AST}), asegurando que la entrada estructurada que recibe el modelo de inteligencia artificial cumpla rigurosamente con las reglas formales del modelado conceptual antes de la traducción de código.
+En la presente arquitectura, ANTLR4 genera el analizador léxico y sintáctico a partir de la gramática de Idioms y produce un árbol de análisis. Un listener (CodeT5InputBuilder) recorre ese árbol y construye una representación semántica intermedia (semantic.json), cuya validez semántica se verifica luego en contract.py antes de la traducción de código.
 ANTLR es la tecnología que procesa la Gramática de \textit{Idioms} y genera el Árbol Sintáctico de Entrada. Es crucial porque valida sintácticamente el diagrama Entidad-Relación, asegurando que el \textit{input} que recibe CodeT5 sea una estructura de datos formalmente correcta, lo que es un pre-requisito para cualquier traducción determinista.
 
 \paragraph{Sistema de Control de Versiones (Git)}

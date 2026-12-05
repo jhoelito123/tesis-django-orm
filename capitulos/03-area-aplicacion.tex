@@ -48,9 +48,9 @@ El desarrollo bajo esta metodología generalmente sigue cuatro pasos principales
 
 El contexto de este proyecto radica en la necesidad de automatizar la fase de transición entre el diseño conceptual de bases de datos y su implementación lógica, particularmente dentro de entornos de desarrollo orientados al \textit{framework} Django.
 
-El punto de partida es el ``Diagramador de Modelado Conceptual basado en Idioms'' (el Proyecto Base). Esta herramienta fue concebida bajo el paradigma de la Generación de Lenguajes Específicos de Dominio (\textit{DSLs}), empleando una gramática formal de \textit{Idioms} \cite{fowler2010dsl}. Su propósito fundamental es capturar el diseño conceptual Entidad-Relación (E-R) de manera formal, abstracta y estandarizada. Mediante el uso de un analizador sintáctico basado en ANTLR, el proceso genera un Árbol Sintáctico Abstracto (\textit{AST}) que encapsula con precisión todas las entidades, atributos y relaciones del dominio \cite{parr2013definitive}.
+El punto de partida es el ``Diagramador de Modelado Conceptual basado en Idioms'' (el Proyecto Base). Esta herramienta fue concebida bajo el paradigma de la Generación de Lenguajes Específicos de Dominio (\textit{DSLs}), empleando una gramática formal de \textit{Idioms} \cite{fowler2010dsl}. Su propósito fundamental es capturar el diseño conceptual Entidad-Relación (E-R) de manera formal, abstracta y estandarizada. Mediante el uso de ANTLR4, se genera un analizador léxico y sintáctico a partir de la gramática definida para \textit{Idioms}. Este analizador procesa las entradas y produce un árbol de análisis (\textit{Parse Tree}), que representa la estructura sintáctica de la descripción del modelo conceptual \cite{parr2013definitive}.
 
-Si bien el Diagramador procesaba con éxito este \textit{AST} estructurado, su implementación original no contemplaba un mecanismo automatizado para la generación de código dirigida específicamente a la capa de persistencia de Django ORM. Este proyecto se centra en cubrir, precisamente, esa brecha mediante el desarrollo de un módulo traductor híbrido que conecta el modelado conceptual con el código de producción.
+Si bien el Diagramador permitía procesar las descripciones del modelo conceptual y obtener una representación estructurada de su contenido, su implementación original no contemplaba un mecanismo automatizado para la generación de código dirigido específicamente a la capa de persistencia de Django ORM. Este proyecto se centra en cubrir, precisamente, esa brecha mediante el desarrollo de un módulo traductor híbrido que conecta el modelado conceptual con el código de producción.
 \section{Descripción}
 \label{sec:descripcion}
 
@@ -72,11 +72,13 @@ Este glosario incluye los conceptos técnicos fundamentales del Área de Bases d
 \label{subsec:def-lenguajes-parsing}
 
 \begin{itemize}
-    \item \textbf{Gramática de \textit{Idioms}:} Conjunto formal de reglas sintácticas y semánticas que define la estructura del lenguaje de modelado de datos utilizado en el Diagramador. Es el lenguaje de entrada que describe el diseño E-R.
-    \item \textbf{Árbol Sintáctico Abstracto (\textit{AST}):} Estructura de datos jerárquica generada por el \textit{parser} (ANTLR), que representa el código fuente (el diagrama) sin la información sintáctica redundante. Es el \textit{input} estructurado para el módulo CodeT5.
-    \item \textbf{\textit{Parser} / Analizador Sintáctico:} Componente de software (generado por ANTLR) que verifica que la entrada cumpla con la Gramática de \textit{Idioms} y construye el \textit{AST}.
-    \item \textbf{\textit{Tokens} Intermedios (RIS):} La Representación Intermedia Simplificada generada por el modelo CodeT5. Son símbolos lineales que actúan como comandos directos para la generación final de código Django (ej., \texttt{CREATE\_MODEL:Cliente}).
+    \item \textbf{Gramática de \textit{Idioms}:} Conjunto formal de reglas que define la estructura sintáctica del lenguaje de modelado de datos utilizado en el Diagramador. Estas reglas establecen cómo deben expresarse las descripciones del diseño Entidad-Relación (E-R) para que puedan ser procesadas por el analizador.
+    \item \textbf{Árbol de Análisis (\textit{Parse Tree}):} Estructura jerárquica generada por el analizador sintáctico de ANTLR4, que representa la estructura gramatical de la entrada escrita en \textit{Idioms}. Este árbol conserva la información necesaria para recorrer los elementos reconocidos por la gramática y constituye la entrada que procesa el componente \texttt{CodeT5InputBuilder}.
+    \item \textbf{\textit{Parser} / Analizador Sintáctico:} Componente de software generado por ANTLR4 a partir de la gramática de \textit{Idioms}. Su función es analizar la entrada y comprobar que cumple las reglas sintácticas definidas, produciendo un árbol de análisis (\textit{Parse Tree}). Las verificaciones de carácter semántico se realizan posteriormente mediante el componente \texttt{contract.py}.
+    \item \textbf{Representación Semántica Intermedia (\texttt{semantic.json}):} Estructura de datos generada por el componente \texttt{CodeT5InputBuilder} mediante el recorrido del árbol de análisis. Organiza la información del modelo conceptual en una representación estructurada que posteriormente es sometida a verificaciones semánticas mediante \texttt{contract.py}.
+    \item \textbf{\textit{Tokens} Intermedios (RIS):} Representación Intermedia Simplificada generada por el modelo CodeT5. Consiste en una secuencia de símbolos que expresa instrucciones estructuradas para la generación posterior de código correspondiente a los modelos de Django ORM (por ejemplo, \texttt{CREATE\_MODEL:Cliente}).
 \end{itemize}
+
 
 \subsection{Conceptos de Inteligencia Artificial y Generación de Código}
 \label{subsec:def-ia-codigo}
