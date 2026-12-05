@@ -7,7 +7,7 @@ Como etapa final del desarrollo, el motor de traducción híbrido se integró di
 \subsection{Arquitectura de integración y servicio HTTP}
 \label{subsec:p3-arquitectura-servicio}
 
-Debido a que el generador requiere Python, PyTorch y un modelo de lenguaje de gran tamaño (aproximadamente 800 MB), su ejecución directa en el navegador web resulta inviable. Por esta razón, se diseñó e implementó una arquitectura de servicios desacoplada:
+Debido a que el generador requiere Python, PyTorch y el modelo CodeT5-base (~220 millones de parámetros, ~850 MB en disco), su ejecución directa en el navegador web resulta inviable. Por esta razón, se diseñó e implementó una arquitectura de servicios desacoplada:
 \begin{itemize}
     \item \textbf{Servicio Backend (FastAPI):} Expone un servicio HTTP persistente que mantiene el modelo CodeT5 cargado en memoria. Proporciona el endpoint principal \texttt{POST /generate} para procesar las solicitudes y un endpoint de control \texttt{GET /health} para verificar el estado de disponibilidad del modelo.
     \item \textbf{Cliente TypeScript (\texttt{djangoGeneratorClient.ts}):} Componente modular encargado de encapsular la comunicación HTTP, tipar estrictamente los contratos de datos y gestionar tiempos de espera y cancelación de peticiones sin depender de la interfaz de usuario.
