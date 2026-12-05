@@ -99,7 +99,6 @@ Por este motivo, se realizó un proceso de \textit{fine-tuning} (Anexo~\ref{anx:
     \caption{Flujo empleado para el ajuste fino (\textit{fine-tuning}) y evaluación experimental del modelo.}
     \label{fig:flujo-fine-tuning}
 \end{figure}
-
 \subsection{Validación del primer prototipo}
 \label{subsec:p1-validacion}
 
@@ -113,7 +112,7 @@ Mientras que la generación de entidades y atributos alcanzó un comportamiento 
 \begin{itemize}
     \item \textbf{Versión V4:} Evaluada en pequeños rangos de prueba; en un bloque de 4 casos con relaciones alcanzó el $50{,}00\%$ de precisión (2 correctos), y en un bloque de 6 casos descendió al $16{,}67\%$ (1 correcto).
     \item \textbf{Versión V4.1:} Sobre 29 ejemplos con relaciones, logró 20 casos correctos y 9 incorrectos, alcanzando la mayor precisión con un \textbf{$68{,}97\%$}.
-    \item \textbf{Versión V4.2:} Diseñada para reforzar escenarios de 2 y 3 relaciones; sobre 11 ejemplos únicamente 1 fue correcto, cayendo a un \textbf{$9{,}09\%$} de precisión.
+    \item \textbf{Versión V4.2:} Entrenada a partir de V4.1 (\texttt{lr = 1e-5} durante 3 épocas) para reforzar escenarios de 2 y 3 relaciones; sobre 11 ejemplos únicamente 1 fue correcto, obteniendo un \textbf{$9{,}09\%$} de precisión y evidenciando dificultades de generalización en esquemas con múltiples relaciones.
 \end{itemize}
 
 
@@ -128,7 +127,7 @@ En la Tabla~\ref{tab:comparativa-versiones} se sintetiza la evaluación comparat
 \textbf{Versión} & \textbf{Casos Evaluados} & \textbf{Correctos} & \textbf{Incorrectos} & \textbf{Precisión} \\ \hline
 V4 (Muestra A)   & 4                        & 2                  & 2                    & $50{,}00\%$       \\
 V4 (Muestra B)   & 6                        & 1                  & 5                    & $16{,}67\%$       \\
-V4.1             & 29                       & 20                 & 9                    & \textbf{68,97\%}  \\
+V4.1             & 29                       & 20                 & 9                    & \textbf{$68{,}97\%$} \\
 V4.2             & 11                       & 1                  & 10                   & $9{,}09\%$        \\ \hline
 \end{tabular}
 \end{table}
@@ -141,7 +140,7 @@ Las principales fallas identificadas en la generación neuronal con CodeT5 fuero
     \item \textbf{Omisión de relaciones:} En modelos con múltiples relaciones, CodeT5 tendía a ignorar la segunda o tercera relación.
     \item \textbf{Asignación incorrecta de atributos/relaciones:} Asignaba la clave foránea a una entidad distinta de la especificada en el JSON.
     \item \textbf{Alucinación de relaciones:} Creación de relaciones inexistentes en la entrada.
-    \item \textbf{Falta de mejora por sobre-entrenamiento:} La versión V4.2 demostró que aumentar ejemplos relacionales no resuelve la falta de determinismo del modelo neuronal.
+    \item \textbf{Limitación en la generalización de múltiples relaciones:} La versión V4.2 (ajustada sobre V4.1 con \texttt{lr = 1e-5} durante 3 épocas) no mejoró la exactitud en escenarios de 2--3 relaciones ($9{,}09\%$), lo que sugiere que ampliar ejemplos relacionales en este ajuste no resolvió la dificultad del modelo para generalizar la asignación de relaciones (sin que se cuente con curvas de entrenamiento y validación que confirmen un sobreajuste explícito).
 \end{enumerate}
 
 Esta limitación fundamentó la necesidad de diseñar la arquitectura híbrida del prototipo 2 \textbf{capítulo 3}, donde las entidades y atributos se delegan a CodeT5 pero las relaciones son procesadas mediante un algoritmo determinístico.
