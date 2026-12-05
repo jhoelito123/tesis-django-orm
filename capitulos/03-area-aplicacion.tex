@@ -76,9 +76,7 @@ Este glosario incluye los conceptos técnicos fundamentales del Área de Bases d
     \item \textbf{Árbol de Análisis (\textit{Parse Tree}):} Estructura jerárquica generada por el analizador sintáctico de ANTLR4, que representa la estructura gramatical de la entrada escrita en \textit{Idioms}. Este árbol conserva la información necesaria para recorrer los elementos reconocidos por la gramática y constituye la entrada que procesa el componente \texttt{CodeT5InputBuilder}.
     \item \textbf{\textit{Parser} / Analizador Sintáctico:} Componente de software generado por ANTLR4 a partir de la gramática de \textit{Idioms}. Su función es analizar la entrada y comprobar que cumple las reglas sintácticas definidas, produciendo un árbol de análisis (\textit{Parse Tree}). Las verificaciones de carácter semántico se realizan posteriormente mediante el componente \texttt{contract.py}.
     \item \textbf{Representación Semántica Intermedia (\texttt{semantic.json}):} Estructura de datos generada por el componente \texttt{CodeT5InputBuilder} mediante el recorrido del árbol de análisis. Organiza la información del modelo conceptual en una representación estructurada que posteriormente es sometida a verificaciones semánticas mediante \texttt{contract.py}.
-    \item \textbf{\textit{Tokens} Intermedios (RIS):} Representación Intermedia Simplificada generada por el modelo CodeT5. Consiste en una secuencia de símbolos que expresa instrucciones estructuradas para la generación posterior de código correspondiente a los modelos de Django ORM (por ejemplo, \texttt{CREATE\_MODEL:Cliente}).
 \end{itemize}
-
 
 \subsection{Conceptos de Inteligencia Artificial y Generación de Código}
 \label{subsec:def-ia-codigo}
