@@ -39,7 +39,7 @@ El desarrollo bajo esta metodología generalmente sigue cuatro pasos principales
 
 \begin{itemize}
     \item \textbf{Mitigación de Riesgos Tecnológicos:} Permite probar y ajustar el \textit{fine-tuning} y la inferencia de CodeT5 en un entorno controlado. Si la IA no genera los Tokens correctamente en el Prototipo 1, el problema se identifica antes de escribir la lógica de generación final, y podría cambiar el enfoque a la gramática original.
-    \item \textbf{Clarificación de Requisitos:} Facilita la definición del formato exacto de los Tokens Intermedios que deben ser generados. La salida de un prototipo se convierte en la entrada formal del siguiente.
+    \item \textbf{Clarificación de Requisitos:} El prototipo 1 mostró que CodeT5 no traducía relaciones de forma fiable; por ello el prototipo 2 trasladó las relaciones a reglas deterministas
     \item \textbf{Retroalimentación Temprana:} La validación rápida mediante pruebas permite confirmar la precisión de la traducción (determinismo) en cada ciclo, garantizando la coherencia del modelo \texttt{models.py}.
 \end{itemize}
 
