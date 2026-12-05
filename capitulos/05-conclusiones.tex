@@ -4,7 +4,7 @@
 \section{Conclusiones}
 \label{sec:conclusiones}
 
-A lo largo del desarrollo de la presente investigación y tras la implementación iterativa de los tres prototipos propuestos para la traducción automática de modelos conceptuales basados en \textit{Idioms} a código Django ORM, se establecen las siguientes conclusiones principales:
+A lo largo del desarrollo de la presente investigación y tras la implementación dos prototipos y su integración en el diagramador propuestos para la traducción automática de modelos conceptuales basados en \textit{Idioms} a código Django ORM, se establecen las siguientes conclusiones principales:
 
 \begin{enumerate}
     \item \textbf{Sobre la inviabilidad del enfoque puramente neuronal para restricciones críticas:} La experimentación inicial con modelos generativos basados en transformadores (\textit{CodeT5} en modo \textit{zero-shot} y ajuste fino completo) demostró que, si bien la IA es eficiente traduciendo atributos simples, presenta fallas estocásticas e inconsistencias estructurales severas al inferir claves primarias compuestas y relaciones relacionales complejas. Esto confirmó la necesidad imperativa de un diseño determinístico para garantizar la integridad referencial en bases de datos relacionales.
