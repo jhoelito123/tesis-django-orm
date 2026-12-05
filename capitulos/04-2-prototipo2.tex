@@ -124,7 +124,7 @@ Se desarrolló un generador sintético automatizado en Python (\texttt{dataset\_
 
 \begin{itemize}
     \item \textbf{Instrucción Fija:} \textit{``Generate Django model fields from the entity attributes.''}
-    \item \textbf{Formato de Entrada Compacto:} Eliminación de metadatos no esenciales (identificadores y relaciones), enviando únicamente el nombre de la entidad y sus atributos (ej., \texttt{\{"name":"User", "attributes":[\{"name":"age", "type":"int"\}]\}}).
+    \item \textbf{Formato de Entrada Compacto:} Eliminación de metadatos no esenciales (identificadores y relaciones), enviando únicamente el nombre de la entidad y sus atributos (ej., \verb|{"name":"User","attributes":[{"name":"age","type":"int"}]}|).
     \item \textbf{Mapeo Semántico Desacoplado:} Se asignaron tipos de datos semánticos al azar independientes del nombre del atributo para que la red neuronal aprendiera la relación tipo-campo y no una memorización por nombre.
     \item \textbf{División sin Solapamiento:} Se dividieron 300 ejemplos con semilla fija en conjuntos de Entrenamiento (200), Validación (50) y Fuera de Distribución / OOD (50) con nombres que jamás aparecieron en el entrenamiento.
 \end{itemize}
