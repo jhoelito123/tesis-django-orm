@@ -155,40 +155,40 @@ La Plataforma de Desarrollo se define como el entorno integrado de hardware y so
 \subsection{Características}
 \label{subsubsec:plataforma-caracteristicas}
 
-Las características de la plataforma deben enfocarse en cómo las tecnologías seleccionadas dan soporte a los requerimientos clave del proyecto: Generación de Código y Abstracción de Base de Datos.
+Las características de la plataforma reflejan cómo las tecnologías seleccionadas dan soporte a los requerimientos clave del proyecto: generación automatizada de código, abstracción de base de datos e integración con el ecosistema destino. El sistema se articula mediante Python y FastAPI para el servicio generador, TypeScript, React y ANTLR4 en el entorno cliente/diagramador, PyTorch y Hugging Face \texttt{transformers} para el modelo CodeT5, PostgreSQL para la validación de esquemas y Django como plataforma destino del código generado.
 
-\paragraph{A. Lenguaje de Programación (Python)}
-Se selecciona Python por su claridad sintáctica y su ecosistema avanzado para el desarrollo \textit{backend} y la inteligencia artificial.
+\paragraph{A. Lenguaje de Programación (Python) y Servicio Web (FastAPI)}
+Se emplea Python por su claridad sintáctica, su madurez en servicios \textit{backend} y su integración con el ecosistema de aprendizaje profundo. El servicio generador se construye con \textbf{FastAPI}, exponiendo los \textit{endpoints} necesarios para recibir el contrato semántico, coordinar la traducción híbrida y devolver los archivos generados.
 
 \begin{itemize}
-    \item \textbf{Legibilidad y Mantenibilidad:} Su sintaxis simple facilita la implementación y el mantenimiento de algoritmos complejos, como el que realizará la Gramática Simple para convertir los \textit{Tokens} de la IA a código Django.
-    \item \textbf{Ecosistema de ML/DL:} Proporciona un soporte inigualable para la capa de IA a través de librerías como PyTorch o TensorFlow y el ecosistema Hugging Face para la implementación de CodeT5.
+    \item \textbf{Legibilidad y Mantenibilidad:} Su sintaxis facilita la implementación y el mantenimiento tanto del orquestador y las reglas determinísticas de ensamblado como de los módulos de apoyo.
+    \item \textbf{Ecosistema de ML/DL:} Proporciona soporte nativo para la capa de inteligencia artificial mediante PyTorch y el ecosistema Hugging Face para la carga e inferencia de CodeT5.
 \end{itemize}
 
-\paragraph{B. Framework de Desarrollo (Django)}
-Django es el \textit{framework} web de alto nivel elegido porque es el destino final del código generado por el módulo. Su Mapeo Objeto-Relacional (ORM) es una de sus características más potentes. Elegir Django como plataforma de desarrollo y como \textit{output} final garantiza que el código generado sea coherente y fácil de integrar en el ecosistema dominante de Python.
+\paragraph{B. Framework Destino (Django)}
+Django es el \textit{framework} web de alto nivel al que se dirige el código generado por el sistema, no la plataforma donde se ejecuta el servicio generador. Su Mapeo Objeto-Relacional (ORM) constituye el destino final de las entidades, atributos, relaciones y restricciones producidas, garantizando coherencia con las convenciones de Django para su posterior migración y validación en bases de datos como PostgreSQL.
 
 \paragraph{C. Componentes de Inteligencia Artificial (CodeT5)}
-Para la generación automatizada de la capa de persistencia se empleó CodeT5, un modelo codificador-decodificador preentrenado \cite{wang2021codet5}.
+Para la generación de las líneas de definición de campos de las entidades se empleó CodeT5, un modelo codificador-decodificador preentrenado \cite{wang2021codet5}, complementado por la capa determinística que calcula claves, relaciones y ensambla los archivos finales.
 
 \begin{itemize}
-    \item \textbf{Librerías de Transformación:} Uso de la librería Hugging Face \texttt{transformers} para cargar el modelo CodeT5. Esta librería estandariza la interacción con modelos de \textit{Deep Learning} de código abierto.
-    \item \textbf{Procesamiento de Tensores:} Utilización del \textit{framework} PyTorch 2.x con la biblioteca transformers 4.57.6 para ejecutar las operaciones matemáticas necesarias para la inferencia y el ajuste fino (\textit{fine-tuning}) del modelo CodeT5 en el entorno local.
+    \item \textbf{Librerías de Transformación:} Uso de la librería Hugging Face \texttt{transformers} para cargar y ejecutar el modelo CodeT5 ajustado (\textit{fine-tuned}).
+    \item \textbf{Procesamiento de Tensores:} Utilización de PyTorch 2.x junto con \texttt{transformers} 4.57.6 para ejecutar las operaciones de inferencia y ajuste fino del modelo.
 \end{itemize}
 
 \subsection{Herramientas}
 \label{subsubsec:plataforma-herramientas}
 
-Este apartado describe las herramientas de software de apoyo que son fundamentales para la construcción, el control de calidad, el análisis de la estructura de entrada y la gestión colaborativa del código.
+Este apartado describe las herramientas y tecnologías empleadas para el modelado, el análisis sintáctico y semántico, la validación de esquemas y el soporte de desarrollo del proyecto.
 
-\paragraph{ANTLR (ANother Tool for Language Recognition)}
-ANTLR es un generador de \textit{parsers} de código abierto, diseñado para construir analizadores léxicos (\textit{lexers}), sintácticos (\textit{parsers}) y recorredores de árboles (\textit{tree-walkers}) a partir de una gramática formal \cite{parr2013definitive}. En el ámbito de la ingeniería de software, esta herramienta se utiliza para procesar Lenguajes Específicos de Dominio (\textit{DSLs}), transformando representaciones textuales o visuales abstractas en estructuras de datos procesables \cite{fowler2010dsl}. 
+\paragraph{Cliente Web (TypeScript y React) y ANTLR4}
+En el lado cliente, la interfaz de diagramación se construye con TypeScript y React para el modelado visual basado en \textit{Idioms}. ANTLR4 es un generador de \textit{parsers} de código abierto empleado para construir analizadores léxicos y sintácticos a partir de una gramática formal \cite{parr2013definitive}, una práctica habitual en el procesamiento de Lenguajes Específicos de Dominio (\textit{DSLs}) \cite{fowler2010dsl}. En la arquitectura implementada, ANTLR4 genera el analizador a partir de la gramática de \textit{Idioms} y produce el árbol sintáctico de entrada; un \textit{listener} (\texttt{CodeT5InputBuilder}) recorre dicho árbol para construir la representación semántica intermedia (\texttt{semantic.json}), cuya validez se comprueba en \texttt{contract.py} antes de la generación de código.
 
-En la presente arquitectura, ANTLR4 genera el analizador léxico y sintáctico a partir de la gramática de Idioms y produce un árbol de análisis. Un listener (CodeT5InputBuilder) recorre ese árbol y construye una representación semántica intermedia (semantic.json), cuya validez semántica se verifica luego en contract.py antes de la traducción de código.
-ANTLR es la tecnología que procesa la Gramática de \textit{Idioms} y genera el Árbol Sintáctico de Entrada. Es crucial porque valida sintácticamente el diagrama Entidad-Relación, asegurando que el \textit{input} que recibe CodeT5 sea una estructura de datos formalmente correcta, lo que es un pre-requisito para cualquier traducción determinista.
+\paragraph{Motor de Base de Datos (PostgreSQL)}
+PostgreSQL se utiliza como sistema gestor de base de datos relacional en los escenarios de prueba y validación para comprobar la ejecución de las migraciones de Django y el comportamiento de las tablas, claves y restricciones generadas.
 
 \paragraph{Sistema de Control de Versiones (Git)}
-Git es un sistema de control de versiones distribuido que rastrea los cambios en el código fuente durante el desarrollo. Permite gestionar las múltiples iteraciones del proyecto, facilitando la colaboración (si es necesaria) y asegurando un historial de cambios.
+Git es un sistema de control de versiones distribuido que rastrea los cambios en el código fuente durante el desarrollo, permitiendo gestionar las iteraciones del proyecto y mantener un historial trazable de modificaciones.
 
 \paragraph{Entorno de Desarrollo Integrado (IDE) y Entorno Virtual}
-Se utilizan herramientas específicas para facilitar la codificación en Python y la gestión de dependencias complejas. Los IDEs de Python (ej., VS Code o PyCharm) proveen capacidades avanzadas de depuración, autocompletado y análisis de código estático, críticos para trabajar con \textit{frameworks} complejos como Django y librerías de \textit{Deep Learning} como PyTorch. Se combina con entornos virtuales (ej., \texttt{venv} o \texttt{conda}) que aíslan las dependencias del proyecto (incluyendo las versiones específicas) para evitar conflictos con otros proyectos del sistema.
+Se emplean entornos de desarrollo como Visual Studio Code o PyCharm para la escritura, depuración y análisis estático del código en Python y TypeScript, junto con entornos virtuales (\texttt{venv} o \texttt{conda}) para aislar las dependencias del servicio, del modelo y de las pruebas.
