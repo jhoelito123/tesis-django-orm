@@ -3,38 +3,16 @@
 
 \section{Antecedentes}
 \label{sec:intro-antecedentes}
-A nivel mundial, la gestión de datos y el diseño de bases de datos se ha convertido en un
-pilar esencial para el desarrollo de software. Las metodologías modernas de desarrollo de
-software tienden a incorporar Object Relational Mappers (ORMs) como herramientas que
-permiten automatizar la creación, mantenimiento y consulta de las bases de datos.
-Frameworks como Django (Python), Hibernate (Java) y Prisma (JavaScript/TypeScript) han
-impulsado la adopción masiva de ORMs debido a su capacidad para reducir hasta un 40%
-el tiempo de desarrollo en la capa de persistencia de datos \cite{jetbrains2022ecosystem}.
 
-Sin embargo, persiste un problema global: la curva de aprendizaje y el diseño correcto de
-los modelos de datos. Muchas fallas en proyectos de software provienen de mal diseño en
-los modelos entidad-relación (ciclos, dependencias incorrectas, redundancia), lo cual genera
-sobrecostos y problemas de escalabilidad.
+A nivel mundial, la gestión y el diseño de bases de datos constituyen un pilar esencial para el desarrollo de software. Las metodologías modernas tienden a incorporar mapeadores objeto-relacionales (\textit{Object-Relational Mappers}, ORMs) para automatizar la creación, el mantenimiento y la consulta de esquemas relacionales. \textit{Frameworks} como Django (Python), Hibernate (Java) y Prisma (JavaScript/TypeScript) han impulsado la adopción masiva de ORMs debido a su capacidad para reducir hasta en un $40\%$ el tiempo de desarrollo en la capa de persistencia de datos \cite{jetbrains2022ecosystem}.
 
-En respuesta a esta problemática, se ha avanzado en el desarrollo de herramientas visuales
-con arquitecturas multi-lenguaje, como es el caso de un diagramador Entidad-Relación
-basado en Gramática de Idioms (un Lenguaje Intermedio Estructurado).
+Sin embargo, persiste una dificultad recurrente: la curva de aprendizaje y el diseño adecuado de los modelos de datos. Muchas fallas en proyectos de software se originan en deficiencias dentro del modelado Entidad-Relación (ciclos, dependencias incorrectas o redundancia), lo que genera sobrecostos y problemas de escalabilidad.
 
-La existencia de esta arquitectura resuelve la etapa compleja del modelaje visual y la
-interpretación conceptual de los modelos de datos, pero expone una nueva brecha: la
-necesidad de desarrollar módulos de traducción específicos para explorar distintos
-ecosistemas de desarrollo moderno. Actualmente, la herramienta ya implementa la
-generación de código para ORMs como Prisma, pero carece de un generador para el
-ecosistema Python/Django, siendo este uno de los frameworks web más demandados.
+En respuesta a esta problemática, se desarrolló previamente como proyecto base un ``Diagramador de Modelado Conceptual basado en Idioms''. Esta herramienta fue concebida bajo el paradigma de los Lenguajes Específicos de Dominio (\textit{DSLs}), empleando una gramática formal de \textit{Idioms} como lenguaje intermedio estructurado \cite{fowler2010dsl}. Mediante el uso de ANTLR4, el diagramador genera un analizador léxico y sintáctico que procesa el diseño conceptual Entidad-Relación y produce un árbol de análisis (\textit{Parse Tree}) con la estructura formal del modelo \cite{parr2013definitive}.
 
-Esto genera una brecha: los desarrolladores que utilizan Python y Django, logran diagramas
-visuales, pero luego deben reescribir o adaptar manualmente el código en su ORM de
-preferencia, lo cual duplica el trabajo, aumenta errores humanos y retrasa los tiempos de
-entrega.
+Si bien esta arquitectura resuelve el modelado visual y la interpretación conceptual —contando además con generación de código para ecosistemas como Prisma—, carece de un módulo de traducción dirigido específicamente a la capa de persistencia de Django ORM, pese a ser uno de los \textit{frameworks} web más utilizados en Python.
 
-La propuesta busca aprovechar y extender la herramienta para diseñar e implementar un
-módulo de traducción que genere automáticamente el código ORM de Django.
-
+Esta carencia obliga a los desarrolladores que trabajan con Python y Django a reescribir o adaptar manualmente el código de sus modelos a partir de los diagramas conceptuales, duplicando el esfuerzo, incrementando la probabilidad de errores humanos y retrasando los tiempos de entrega. En consecuencia, este proyecto aprovecha y extiende la herramienta base mediante el diseño e implementación de un módulo traductor híbrido capaz de generar automáticamente código válido para Django ORM.
 \section{Definición del Problema}
 \label{sec:planteamiento-problema}
 Morosidad en la traducción de diagramas Entidad-Relación a código ORM de Django
