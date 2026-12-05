@@ -43,11 +43,11 @@ Con el propósito de evaluar la escalabilidad, precisión y robustez de la arqui
 Este escenario representa una prueba de alta complejidad, dado que el dominio incluye múltiples entidades interconectadas, claves primarias compuestas con dependencias foráneas, transiciones históricas reflexivas y restricciones personalizadas.
 
 \subsection{Descripción del Esquema de Origen y Replicación}
-El sistema institucional procesado comprende un total de 16 entidades relacionales estructuradas, destacando patrones avanzados modelados mediante \textit{Idioms}:
+El sistema institucional procesado comprende un total de 18 entidades relacionales estructuradas, destacando patrones avanzados modelados mediante \textit{Idioms}:
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/captura_1_dbSchema.PNG}
+    \includegraphics[width=0.95\textwidth]{diagramas/captura_1_dbSchema.PNG}
     \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema institucional universitario.}
     \label{fig:esquema-dbs-original}
 \end{figure}
@@ -64,7 +64,7 @@ Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor h�
 \subsection{Código Django ORM Generado por la Herramienta}
 Como resultado del proceso de traducción automática, la herramienta generó la siguiente estructura de persistencia en Django ORM:
 
-\begin{lstlisting}[caption={Extracto principal del código \texttt{models.py} generado automáticamente para el caso de estudio}, label={anx:codigo-caso-estudio}]
+\begin{lstlisting}[caption={Extracto completo del código \texttt{models.py} generado automáticamente para el caso de estudio}, label={anx:codigo-caso-estudio}]
 from django.db import models
 from .idiom_constraints import CompositeForeignKeyConstraint
 from .idiom_sequences import SequentialIdMixin
@@ -88,14 +88,26 @@ class Razon_anulacion(SequentialIdMixin, models.Model):
     pk = models.CompositePrimaryKey("id_razon_anulacion", "id_tipo_razon_anulacion")
 
 
-class Transicion_tipo_estudiante_admision(SequentialIdMixin, models.Model):
-    sequential_field = "id_transicion_tipo_estudiante_admision"
 
-    pk = models.CompositePrimaryKey("id_transicion_tipo_estudiante_admision", "anterior", "siguiente")
-    id_transicion_tipo_estudiante_admision = models.IntegerField()
-    anterior = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive19_0")
-    siguiente = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive19_1")
+class Tipo_modalidad_admision(models.Model):
+    id_tipo_modalidad_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
     activo = models.BooleanField(default=False)
+
+
+class Modalidad_admision(models.Model):
+    id_modalidad_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    id_tipo_modalidad_admision = models.ForeignKey("Tipo_modalidad_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_modalidad_admision", related_name="classification1")
+
+
+class Estudiante(models.Model):
+    id_estudiante = models.AutoField(primary_key=True)
+    codigo = models.IntegerField()
+    fecha_registro = models.DateField()
 
 
 class Admision(models.Model):
@@ -128,7 +140,184 @@ class Admision(models.Model):
                 on_delete="SET NULL",
             ),
         ]
+
+
+class Periodo_academico(models.Model):
+    id_periodo_academico = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    gestion = models.IntegerField()
+    activo = models.BooleanField(default=False)
+
+
+class Ficha_estudiante(models.Model):
+    id_ficha_estudiante = models.AutoField(primary_key=True)
+    fecha_registro = models.DateField()
+    activo = models.BooleanField(default=False)
+    numero_id = models.CharField(max_length=255)
+    extension = models.CharField(max_length=255)
+    apellido1 = models.CharField(max_length=255)
+    apellido2 = models.CharField(max_length=255)
+    nombre1 = models.CharField(max_length=255)
+    nombre2 = models.CharField(max_length=255)
+    sexo = models.CharField(max_length=255)
+    telefonos = models.CharField(max_length=255)
+    contacto = models.CharField(max_length=255)
+    id_estudiante = models.ForeignKey("Estudiante", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_estudiante", related_name="classification6")
+    id_pais = models.ForeignKey("Pais", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_pais", related_name="classification7")
+    id_municipio = models.ForeignKey("Municipio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_municipio", related_name="classification10")
+    id_unidad_educativa = models.ForeignKey("Unidad_educativa", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_unidad_educativa", related_name="classification11")
+
+
+class Pais(models.Model):
+    id_pais = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    gentilicio = models.CharField(max_length=255)
+
+
+class Tipo_unidad_educativa(models.Model):
+    id_tipo_unidad_educativa = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Unidad_educativa(models.Model):
+    id_unidad_educativa = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    id_tipo_unidad_educativa = models.ForeignKey("Tipo_unidad_educativa", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_unidad_educativa", related_name="classification8")
+    id_municipio = models.ForeignKey("Municipio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_municipio", related_name="classification9")
+
+
+class Municipio(models.Model):
+    id_municipio = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    nombre_corto = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Tipo_estudiante_admision(models.Model):
+    id_tipo_estudiante_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Transicion_tipo_estudiante_admision(SequentialIdMixin, models.Model):
+    sequential_field = "id_transicion_tipo_estudiante_admision"
+
+    pk = models.CompositePrimaryKey("id_transicion_tipo_estudiante_admision", "anterior", "siguiente")
+    id_transicion_tipo_estudiante_admision = models.IntegerField()
+    anterior = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive19_0")
+    siguiente = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive19_1")
+    activo = models.BooleanField(default=False)
+
+
+class Admision_periodo(models.Model):
+    id_admision_periodo = models.AutoField(primary_key=True)
+    fecha = models.DateField()
+    documento_respaldo = models.CharField(max_length=255)
+    fecha_anulacion = models.DateField()
+    id_tipo_estudiante_admision = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_estudiante_admision", related_name="classification12")
+    id_periodo_academico = models.ForeignKey("Periodo_academico", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_periodo_academico", related_name="classification14")
+    id_plan_estudio = models.ForeignKey("Plan_estudio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_plan_estudio", related_name="classification15")
+    id_admision = models.ForeignKey("Admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_admision", related_name="classification16")
+    id_razon_anulacion = models.IntegerField(null=True, blank=True)
+    id_tipo_razon_anulacion = models.IntegerField(null=True, blank=True)
+    razon_anulacion = models.ForeignObject(
+        "Razon_anulacion",
+        on_delete=models.SET_NULL,
+        from_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+        to_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+        related_name="classification17",
+        null=True,
+        blank=True,
+    )
+    id_tipo_estado_admision = models.ForeignKey("Tipo_estado_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_estado_admision", related_name="classification18")
+
+    class Meta:
+        constraints = [
+            CompositeForeignKeyConstraint(
+                name="fk_admision_periodo_razon_anulacion",
+                fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+                to_model="Razon_anulacion",
+                to_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+                on_delete="SET NULL",
+            ),
+        ]
+
+
+class Plan_estudio(models.Model):
+    id_plan_estudio = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    version = models.IntegerField()
+    nombre_corto = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    carga_horaria = models.IntegerField()
+    creditos = models.IntegerField()
+    grupos_practicos = models.BooleanField(default=False)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    observaciones = models.CharField(max_length=255)
+    documento = models.CharField(max_length=255)
+
+
+class Tipo_estado_admision(models.Model):
+    id_tipo_estado_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Transicion_estado_admision(SequentialIdMixin, models.Model):
+    sequential_field = "id_transicion_estado_admision"
+
+    pk = models.CompositePrimaryKey("id_transicion_estado_admision", "anterior", "siguiente")
+    id_transicion_estado_admision = models.IntegerField()
+    anterior = models.ForeignKey("Tipo_estado_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive20_0")
+    siguiente = models.ForeignKey("Tipo_estado_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive20_1")
+    activo = models.BooleanField(default=False)
 \end{lstlisting}
+
+\begingroup
+\def\_{\textunderscore\allowbreak}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre las entidades del esquema institucional y los modelos generados en Django ORM (\texttt{models.py}).}
+\label{tab:correspondencia-entidad-modelo}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash\ttfamily}p{0.31\textwidth}
+  >{\raggedright\arraybackslash\ttfamily}p{0.29\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\normalfont\textbf{Entidad de origen} & \normalfont\textbf{Modelo en Django} & \textbf{Patrón / Mecanismo generado} \\ \hline
+tipo\_razon\_anulacion & Tipo\_razon\_anulacion & Catálogo / \texttt{AutoField} PK \\
+razon\_anulacion & Razon\_anulacion & Maestro-Detalle + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\
+tipo\_modalidad\_admision & Tipo\_modalidad\_admision & Catálogo / \texttt{AutoField} PK \\
+modalidad\_admision & Modalidad\_admision & Clasificación (\texttt{ForeignKey}) \\
+estudiante & Estudiante & Entidad base / \texttt{AutoField} PK \\
+admision & Admision & Clasificaciones + \texttt{ForeignObject} + \texttt{CompositeForeignKeyConstraint} \\
+periodo\_academico & Periodo\_academico & Entidad base / \texttt{AutoField} PK \\
+ficha\_estudiante & Ficha\_estudiante & Clasificaciones múltiples (\texttt{ForeignKey}) \\
+pais & Pais & Catálogo / \texttt{AutoField} PK \\
+tipo\_unidad\_educativa & Tipo\_unidad\_educativa & Catálogo / \texttt{AutoField} PK \\
+unidad\_educativa & Unidad\_educativa & Clasificaciones (\texttt{ForeignKey}) \\
+municipio & Municipio & Catálogo / \texttt{AutoField} PK \\
+tipo\_estudiante\_admision & Tipo\_estudiante\_admision & Catálogo / \texttt{AutoField} PK \\
+transicion\_tipo\_estudiante\_admision & Transicion\_tipo\_estudiante\_admision & Reflexivo histórico + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\
+admision\_periodo & Admision\_periodo & Clasificaciones + \texttt{ForeignObject} + \texttt{CompositeForeignKeyConstraint} \\
+plan\_estudio & Plan\_estudio & Entidad base / \texttt{AutoField} PK \\
+tipo\_estado\_admision & Tipo\_estado\_admision & Catálogo / \texttt{AutoField} PK \\
+transicion\_estado\_admision & Transicion\_estado\_admision & Reflexivo histórico + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\ \hline
+\end{tabularx}
+\end{table}
+\endgroup
 
 \subsection{Hallazgo Técnico y Desafíos en la Gestión de Migraciones ORM}
 Durante el proceso de validación e integración en el entorno real, se identificó un desafío técnico colateral concerniente al comportamiento interno del generador de esquemas de Django al operar con claves primarias compuestas (\textit{CompositePrimaryKey}) combinadas con relaciones foráneas.
@@ -156,13 +345,14 @@ Finalmente, la inspección visual del esquema resultante en la base de datos per
 
 Esta validación integral corrobora la efectividad de la arquitectura híbrida desarrollada, garantizando una traducción automatizada, robusta y lista para producción a partir del modelado basado en \textit{Idioms}.
 
+\newpage
 \section{Validación Complementaria: Subsistema de Estructura Institucional}
 \label{sec:caso-estudio-institucional}
 Para corroborar la versatilidad de la herramienta en dominios con propiedades estructurales distintas —especialmente en jerarquías recursivas y asociaciones en cascada—, se ejecutó una segunda prueba de validación sobre el subsistema de \textit{Estructura Institucional}.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.65\textwidth]{diagramas/captura_2_dbSchema.PNG}
+    \includegraphics[width=0.82\textwidth]{diagramas/captura_2_dbSchema.PNG}
     \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema de Estructura Institucional.}
     \label{fig:esquema-dbs-original-2}
 \end{figure}
@@ -176,10 +366,11 @@ De igual manera, se replicó el esquema en la herramienta de modelado:
     \label{fig:diagrama-herramienta-2}
 \end{figure}
 
+\newpage
 \subsection{Código Django ORM Generado}
 La traducción automática procesó con éxito el contrato semántico del diagrama conceptual, generando la capa de persistencia orientada a objetos de manera limpia y sin ambigüedades sintácticas:
 
-\begin{lstlisting}[caption={Extracto del código \texttt{models.py} generado para el subsistema institucional}, label={anx:codigo-caso-institucional}]
+\begin{lstlisting}[caption={Extracto completo del código \texttt{models.py} generado para el subsistema institucional}, label={anx:codigo-caso-institucional}]
 from django.db import models
 
 class Tipo_unidad_academica(models.Model):
@@ -202,6 +393,12 @@ class Unidad_academica(models.Model):
     id_institucion = models.ForeignKey("Institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_institucion", related_name="classification3")
 
 
+class Tipo_institucion(models.Model):
+    id_tipo_institucion = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
 class Institucion(models.Model):
     id_institucion = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=255)
@@ -213,6 +410,12 @@ class Institucion(models.Model):
     id_tipo_institucion = models.ForeignKey("Tipo_institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_institucion", related_name="classification2")
     id_pais = models.ForeignKey("Pais", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_pais", related_name="classification4")
 
+class Pais(models.Model):
+    id_pais = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    gentilicio = models.CharField(max_length=255)
 
 class Responsable(models.Model):
     id_responsable = models.AutoField(primary_key=True)
@@ -224,6 +427,12 @@ class Responsable(models.Model):
     id_institucion = models.ForeignKey("Institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_institucion", related_name="classification5")
     id_unidad_academica = models.ForeignKey("Unidad_academica", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_unidad_academica", related_name="classification6")
     id_tipo_responsable = models.ForeignKey("Tipo_responsable", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_responsable", related_name="classification7")
+
+class Tipo_responsable(models.Model):
+    id_tipo_responsable = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
 \end{lstlisting}
 
 \subsection{Ejecución Exitosa y Verificación de Migraciones}
@@ -238,5 +447,29 @@ El motor aplicó las migraciones de forma inmediata y el comando de verificació
     \label{fig:esquema-institucional-bd}
 \end{figure}
 
-Este resultado comprueba que el generador híbrido produce código sintácticamente válido y conforme a las
-convenciones de Django ORM para relaciones estándar y autorreferenciales a las convenciones nativas de Django ORM cuando se trata de relaciones estándar y autorreferenciales.
+\begingroup
+\def\_{\textunderscore\allowbreak}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre las entidades del esquema institucional y los modelos generados en Django ORM (\texttt{models.py}).}
+\label{tab:correspondencia-entidad-modelo-2}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash\ttfamily}p{0.27\textwidth}
+  >{\raggedright\arraybackslash\ttfamily}p{0.27\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\normalfont\textbf{Entidad de origen} & \normalfont\textbf{Modelo en Django} & \textbf{Patrón / Mecanismo generado} \\ \hline
+tipo\_unidad\_academica & Tipo\_unidad\_academica & Catálogo / \texttt{AutoField} PK \\
+unidad\_academica & Unidad\_academica & Clasificaciones (\texttt{ForeignKey}) + Reflexivo (\texttt{"self"}, \texttt{reflexive1}) \\
+tipo\_institucion & Tipo\_institucion & Catálogo / \texttt{AutoField} PK \\
+institucion & Institucion & Clasificaciones (\texttt{ForeignKey}) \\
+pais & Pais & Catálogo / \texttt{AutoField} PK \\
+responsable & Responsable & Clasificaciones múltiples (\texttt{ForeignKey}) \\
+tipo\_responsable & Tipo\_responsable & Catálogo / \texttt{AutoField} PK \\ \hline
+\end{tabularx}
+\end{table}
+\endgroup
