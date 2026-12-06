@@ -134,7 +134,7 @@ Se desarrolló un generador sintético automatizado en Python (\texttt{dataset\_
 
 El entrenamiento de la versión v6 se ejecutó en Google Colab \cite{googlecolab} sobre una GPU NVIDIA T4 (con \texttt{fp32} y \texttt{bf16=False} para evitar inestabilidades numéricas en T5), partiendo de \texttt{Salesforce/codet5-base} y organizando el proceso en pasadas con reanudación automática desde el último \textit{checkpoint} disponible en \texttt{/content/checkpoints} y guardado final en Drive. Los límites de secuencia (\texttt{MAX\_INPUT} y \texttt{MAX\_OUTPUT}) se determinaron a partir de las longitudes tokenizadas reales del \textit{dataset} redondeadas a múltiplos de 64 (con tope en 512), y la evaluación final se realizó con generación por haz (\texttt{num\_beams=4}) sobre 50 ejemplos de validación y 50 ejemplos fuera de distribución (\textit{OOD}), alcanzando un \textbf{$100\%$ de Exact Match} (\texttt{50/50} en ambos conjuntos) y replicando con exactitud los nombres, tipos de campo y cantidad de atributos.
 
-Un experimento negativo de control confirmó la hipótesis de diseño: al intentar enviar múltiples entidades o el JSON completo dentro del mismo \textit{prompt}, el modelo perdió atributos y confundió nombres de clases con campos. Por ello, se consolidó la regla de \textbf{una llamada por entidad}. El código del cuaderno de entrenamiento y el resumen de trazabilidad de la pérdida se presentan en el Anexo~\ref{anx:entrenamiento-codet5-v6}.
+Un experimento negativo de control sobre \texttt{semantic2.json} (8 entidades y 10 campos esperados) confirmó la hipótesis de diseño: al enviar todas las entidades en un solo \textit{prompt} (208 tokens de entrada, 161 de salida), el modelo generó 12 líneas, omitió 7 de los 10 campos esperados y produjo 9 líneas sobrantes o incorrectas (llegando a tratar nombres de entidades como \texttt{Pais}, \texttt{Phone}, \texttt{Estudiante} o \texttt{Teacher} como campos). En cambio, al procesar \textbf{una entidad por llamada} (entre 32 y 45 tokens por entidad), obtuvo \textbf{8/8 entidades correctas}. El código del cuaderno de entrenamiento y el resumen de trazabilidad de la pérdida se presentan en el Anexo~\ref{anx:entrenamiento-codet5-v6}.
 
 \begin{table}[htbp]
 \centering
@@ -142,12 +142,10 @@ Un experimento negativo de control confirmó la hipótesis de diseño: al intent
 \setlength{\tabcolsep}{5pt}
 \caption{Configuración de entrenamiento, hiperparámetros y resultados obtenidos en CodeT5 v6.}
 \label{tab:hiperparametros-v6}
-\begin{tabularx}{\textwidth}{
-  >{\raggedright\arraybackslash}p{0.34\textwidth}
-  >{\raggedright\arraybackslash}X
-}
+\begin{tabular}{p{0.34\textwidth}p{0.60\textwidth}}
 \hline
-\textbf{Parámetro / Métrica} & \textbf{Valor en v6} \\ \hline
+\textbf{Parámetro / Métrica} & \textbf{Valor en v6} \\
+\hline
 Modelo base & \texttt{Salesforce/codet5-base} (semilla \texttt{42}) \\
 Épocas máximas y \textit{early stopping} & 15 épocas completadas (375 pasos); parada temprana configurada con paciencia de 3 (\texttt{metric\_for\_best\_model="eval\_loss"}) \\
 Tasa de aprendizaje (\texttt{learning\_rate}) & $1\times 10^{-4}$ (\texttt{warmup\_ratio=0.05}, \texttt{weight\_decay=0.01}) \\
@@ -157,9 +155,27 @@ Estrategia de pasadas y \textit{checkpoints} & Entrenamiento con reanudación de
 Pérdida de entrenamiento / validación final & \texttt{train\_loss} $= 0.1190$; \texttt{eval\_loss} final $= 6.27\times 10^{-6}$ (época 15) \\
 Tiempo total de entrenamiento & $755.10\,\mathrm{s}$ ($\approx 12.6\,\mathrm{min}$, \texttt{3.97} muestras/s) \\
 Exact Match en validación (\textit{val}) & $100\%$ (\texttt{50/50}) \\
-Exact Match fuera de distribución (\textit{OOD}) & $100\%$ (\texttt{50/50}) \\ \hline
-\end{tabularx}
+Exact Match fuera de distribución (\textit{OOD}) & $100\%$ (\texttt{50/50}) \\
+\hline
+\end{tabular}
 \end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Resultados del experimento negativo de control sobre \texttt{semantic2.json} (8 entidades, 10 campos esperados).}
+\label{tab:experimento-control-c413}
+\begin{tabular}{p{0.26\textwidth}p{0.26\textwidth}p{0.42\textwidth}}
+\hline
+\textbf{Condición de prueba} & \textbf{Resultado cuantitativo} & \textbf{Comportamiento observado} \\
+\hline
+Envío conjunto (1 \textit{prompt}, 208 tokens) & 12 líneas generadas; 7 faltantes y 9 sobrantes o incorrectos (de 10 esperados) & Omite atributos requeridos y mezcla o emite nombres de entidades como campos (\texttt{Pais}, \texttt{Phone}, \texttt{Estudiante}, \texttt{Teacher}). \\
+Una llamada por entidad (8 peticiones, 32--45 tokens) & 8/8 entidades correctas & Coincidencia exacta en campos y tipos para \texttt{User}, \texttt{Pais}, \texttt{Phone}, \texttt{Estudiante}, \texttt{Teacher}, \texttt{Teacherpartnership}, \texttt{Rol} y \texttt{User\_Rol}. \\
+\hline
+\end{tabular}
+\end{table}
+
 
 \subsection{Capa determinística de traducción}
 \label{subsec:p2-capa-deterministica}
