@@ -213,7 +213,7 @@ Una llamada por entidad (8 peticiones, 32--45 tokens) & 8/8 entidades correctas 
 \subsection{Capa determinística de traducción}
 \label{subsec:p2-capa-deterministica}
 
-Desarrollada en Python puro sin dependencias de librerías de \textit{Deep Learning}, la capa determinística (\texttt{deterministic\_layer/}) se validó mediante 63 pruebas unitarias y consta de los siguientes componentes secuenciales:
+Desarrollada en \texttt{Python} puro sin dependencias de librerías de \textit{deep learning}, la capa determinística (\texttt{deterministic\_layer/}) se verificó mediante 128 pruebas unitarias (con 99 \% de cobertura de líneas y ramas en \texttt{deterministic\_layer/deterministic/}, además de 28 pruebas de integración contra \texttt{PostgreSQL} 16.2) y constó de los siguientes componentes secuenciales:
 
 \begin{enumerate}
     \item \textbf{\texttt{contract.py} (Validación):} Analiza la sintaxis del \texttt{semantic.json}, validando palabras reservadas, ausencia de caracteres especiales no ASCII, consistencia en roles y detección de dependencias circulares.
@@ -241,7 +241,7 @@ Desarrollada en Python puro sin dependencias de librerías de \textit{Deep Learn
         \hline
         \textbf{Claves Primarias y Compuestas} & No evaluadas de forma aislada; formaban parte de la generación integral sin contrato estructural. & Algoritmo topológico determinístico y soporte mediante \textit{Mixins}. \\
         \hline
-        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos OOD (métrica no equiparable directamente). & 100\,\% en validación y pruebas OOD \textbf{solo en atributos} de entidades del dominio canónico (8 tipos; no mide el archivo completo). \\
+        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos fuera de dominio (métrica no equiparable directamente). & 100\,\% por atributo sobre los 8 tipos canónicos, incluidos nombres de entidades y atributos no vistos en el entrenamiento (200 atributos; IC 95\,\% [98,1--100]); 31,4\,\% con expresiones de tipo ajenas a esos 8 (Anexo~\ref{anx:experimento-c410}). No mide el archivo completo. \\
         \hline
     \end{tabular}
     \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Nota: cada prototipo fue evaluado con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
@@ -276,5 +276,5 @@ El funcionamiento integral del segundo prototipo se verificó mediante tres esce
 \begin{itemize}
     \item \textbf{Verificación en PostgreSQL (8 Tablas):} Se procesó un modelo complejo (\texttt{semantic2.json}) que abarcaba la totalidad de los 6 \textit{Idioms}. Tras ejecutar la migración, la inspección del ERD en pgAdmin confirmó la correcta generación de las claves primarias compuestas y las restricciones relacionales.
     \item \textbf{Prueba de Concurrencia (App \texttt{seqtest}):} Se ejecutó un test de estrés con 8 hilos concurrentes realizando 10 inserciones cada uno (80 registros en total). Se comprobó la generación estricta de IDs contiguos e incrementales sin colisiones ni interbloqueos.
-    \item \textbf{Suites de Pruebas Unitarias:} 63 pruebas unitarias de la capa determinística superadas al $100\%$.
+    \item \textbf{Suites de Pruebas Unitarias:} 128 pruebas unitarias de la capa determinística superadas al $100\%$.
 \end{itemize}

@@ -527,3 +527,44 @@ tipo\_responsable & Tipo\_responsable & Catálogo / \texttt{AutoField} PK \\ \hl
 \end{tabularx}
 \end{table}
 \endgroup
+
+\section{Pruebas y Verificación}
+\label{sec:pruebas-verificacion}
+
+El 6 de diciembre de 2026 se ejecutó la suite completa de pruebas en Windows con Python 3.12.10, \texttt{pytest} 9.2.0, \texttt{pytest-cov} 7.1.0, \texttt{Django} 6.1.3 y \texttt{PostgreSQL} 16.2. Desde la raíz del repositorio, el comando \texttt{pytest -q} registró 193 pruebas aprobadas, 1 advertencia y 4 subpruebas aprobadas en $60{,}07\,\mathrm{s}$: 128 pruebas unitarias en \texttt{deterministic\_layer/tests/} (15 de contrato, 8 de comprobación de campos, 15 de claves, 16 de orquestador, 32 de planes, 8 de \textit{prompts} y 34 de ramas de error y línea de comandos), 28 pruebas de integración en \texttt{deterministic\_layer/tests\_db/} (8 de restricción compuesta, 5 de identificador secuencial, 4 sobre la limitación de migración inicial y 11 de patrones \textit{is-a}, reflexivo histórico y reflexivo), 30 pruebas del servicio en \texttt{tests\_service/} (8 en \texttt{test\_app.py} y 22 en \texttt{test\_core.py}) y 7 pruebas en \texttt{exp\_c4\_10/tests/}. En el cliente, la ejecución de \texttt{cd apps/web \&\& npx vitest run} arrojó 34 archivos, 334 pruebas y 0 fallos (incluido el diagramador preexistente), de las cuales 20 correspondieron a \texttt{djangoGenerator.test.ts} de este trabajo.
+
+Al iniciar la revisión, 7 de 125 pruebas previas fallaron por desactualización frente a decisiones ya presentes en el código: 3 de claves en \textit{historic\_reflexive} y \textit{receta} (un identificador entero se trató como clave automática), 1 de \textit{mixin} (\texttt{pk\_manual\_no\_usa\_el\_mixin}, opuesta a \texttt{test\_consulta\_con\_identifiers\_int}), 2 de \texttt{to\_model} (resolución con \texttt{app\_label} y \texttt{split(".")[-1]} en la plantilla) y 1 de \textit{reflexive} (máximo de 1 rol en el contrato). Se actualizaron esas 7 pruebas y se agregaron 34 pruebas nuevas sin modificar el código de producción.
+
+La cobertura de líneas y de ramas de la capa determinística se midió con \texttt{pytest deterministic\_layer/tests --cov=deterministic\_layer/deterministic --cov-branch --cov-report=term-missing}, alcanzando 99 \% global (677 sentencias, 3 sin cubrir en \texttt{sys.exit(main(...))} bajo \texttt{\_\_name\_\_ == "\_\_main\_\_"}; 280 ramas, con 1 rama parcial en \texttt{contract.py}, transición $164 \to 168$), frente al 81 \% de cobertura de líneas previo al incremento de pruebas. No se midió la cobertura del servicio ni del cliente.
+
+Las pruebas de integración crearon aplicaciones \texttt{Django} a partir de la capa determinística, ejecutaron \texttt{makemigrations} y \texttt{migrate} sobre bases temporales en \texttt{PostgreSQL} 16.2 (creadas y eliminadas en cada corrida) y consultaron el catálogo del sistema. Se verificó la existencia de \texttt{CompositeForeignKeyConstraint} en \texttt{pg\_constraint} (3 columnas, \texttt{confdeltype = 'c'}, \texttt{MATCH SIMPLE}), el rechazo de claves foráneas inexistentes o parciales, el borrado en cascada mediante \texttt{SQL} directo y el comportamiento de \texttt{SequentialIdMixin} con secuencia 1, 2 y 3, contador global, conservación de identificadores explícitos o actualizaciones y 80 identificadores distintos en 8 hilos con 10 inserciones por conexión.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre patrones de \textit{Idioms}, reglas verificadas y pruebas.}
+\label{tab:idioms-pruebas}
+\begin{tabular}{p{0.20\textwidth}p{0.34\textwidth}p{0.42\textwidth}}
+\hline
+\textbf{Patrón (\textit{Idiom})} & \textbf{Regla verificada} & \textbf{Pruebas unitarias y contra \texttt{PostgreSQL}} \\
+\hline
+\textit{Classification} & Clave foránea anulable con \texttt{SET\_NULL}; hacia clave primaria compuesta con columnas anulables y restricción & \texttt{test\_classification\_nullable\_en\_from}; en \texttt{PostgreSQL}: \texttt{SET NULL} sobre columnas y rechazo de destino inexistente \\
+\textit{Master-detail} & Clave primaria del padre dentro de la clave primaria del hijo con \texttt{CASCADE} & \texttt{test\_master\_detail\_padre\_simple}; en \texttt{PostgreSQL}: \texttt{CASCADE} aplicado por la base de datos \\
+\textit{Composition} & Regla equivalente a \textit{master-detail} con roles & \texttt{test\_composition}; en \texttt{PostgreSQL}: clave foránea compuesta de 3 columnas \\
+\textit{Is-a} & \texttt{OneToOneField(primary\_key=True)} & \texttt{test\_is\_a\_one\_to\_one\_pk}; en \texttt{PostgreSQL}: misma clave que supertipo, un subtipo por clave y borrado en cadena \\
+\textit{Historic-reflexive} & Dos claves foráneas (una por rol) dentro de la clave primaria & \texttt{test\_historic\_reflexive} y variante \textit{sequence}; en \texttt{PostgreSQL}: par repetido con distinto identificador, rechazo de rol inexistente y 2 claves foráneas a la misma tabla \\
+\textit{Reflexive} & Clave foránea a la misma tabla, anulable con \texttt{SET\_NULL}, máximo 1 rol, sin soporte sobre clave primaria compuesta & 3 pruebas de \textit{Reflexive} y 2 de error; en \texttt{PostgreSQL}: jerarquía, \texttt{SET NULL} y rechazo de padre inexistente \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Limitaciones de las pruebas}
+Se registraron las siguientes limitaciones en la verificación:
+\begin{itemize}
+    \item \texttt{MATCH SIMPLE} en \texttt{PostgreSQL} 16.2 no valida una clave foránea compuesta cuando alguna columna es \texttt{NULL}; una prueba verificó que con \texttt{id\_raiz = NULL} e \texttt{id\_a = 777} (inexistente) se aceptó la inserción en el caso de \textit{classification} hacia clave primaria compuesta.
+    \item La restricción se definió como \texttt{DEFERRABLE INITIALLY DEFERRED}, por lo que dentro de una transacción externa el error se produjo al confirmar (\texttt{COMMIT}) y no en la inserción.
+    \item La prueba de concurrencia empleó 8 hilos con 10 inserciones cada uno y no representó carga de producción.
+    \item Las pruebas de integración se ejecutaron solo en \texttt{PostgreSQL} 16.2 y no en \texttt{SQLite}, dado que este último no reproduce el mismo comportamiento.
+    \item La cobertura se limitó a la capa determinística; no se evaluó la sensibilidad de las pruebas mediante mutaciones o alteraciones de plantillas en el entorno del autor.
+\end{itemize}
