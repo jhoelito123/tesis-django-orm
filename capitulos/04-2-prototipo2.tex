@@ -230,7 +230,7 @@ Desarrollada en Python puro sin dependencias de librerías de \textit{Deep Learn
 
 \begin{table}[htbp]
     \centering
-    \small
+    \footnotesize
     \begin{tabular}{|p{3.5cm}|p{5.2cm}|p{5.2cm}|}
         \hline
         \textbf{Dimensión de Análisis} & \textbf{Primer Prototipo (Enfoque Neuronal Puro)} & \textbf{Segundo Prototipo (Arquitectura Híbrida)} \\
@@ -239,12 +239,12 @@ Desarrollada en Python puro sin dependencias de librerías de \textit{Deep Learn
         \hline
         \textbf{Manejo de Relaciones} & Delegado completamente a CodeT5 (alta inestabilidad y alucinaciones). & Capa determinística en Python basada en reglas formales y patrones de \textit{Idioms}. \\
         \hline
-        \textbf{Claves Primarias y Compuestas} & Generación estocástica propensa a errores sintácticos. & Algoritmo topológico determinístico y soporte mediante \textit{Mixins}. \\
+        \textbf{Claves Primarias y Compuestas} & No evaluadas de forma aislada; formaban parte de la generación integral sin contrato estructural. & Algoritmo topológico determinístico y soporte mediante \textit{Mixins}. \\
         \hline
-        \textbf{Exactitud (\textit{Exact Match})} & Baja en escenarios con múltiples relaciones y estructuras OOD. & $100\%$ en validación y pruebas OOD para atributos de entidades. \\
+        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos OOD (métrica no equiparable directamente). & 100\,\% en validación y pruebas OOD \textbf{solo en atributos} de entidades del dominio canónico (8 tipos; no mide el archivo completo). \\
         \hline
     \end{tabular}
-    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final.}
+    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Nota: cada prototipo fue evaluado con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
     \label{tab:comparativa-prototipos}
 \end{table}
 
