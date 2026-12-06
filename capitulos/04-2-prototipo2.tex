@@ -216,17 +216,38 @@ Una llamada por entidad (8 peticiones, 32--45 tokens) & 8/8 entidades correctas 
 Desarrollada en \texttt{Python} puro sin dependencias de librerías de \textit{deep learning}, la capa determinística (\texttt{deterministic\_layer/}) se verificó mediante 128 pruebas unitarias (con 99 \% de cobertura de líneas y ramas en \texttt{deterministic\_layer/deterministic/}, además de 28 pruebas de integración contra \texttt{PostgreSQL} 16.2) y constó de los siguientes componentes secuenciales:
 
 \begin{enumerate}
-    \item \textbf{\texttt{contract.py} (Validación):} Analiza la sintaxis del \texttt{semantic.json}, validando palabras reservadas, ausencia de caracteres especiales no ASCII, consistencia en roles y detección de dependencias circulares.
-    \item \textbf{\texttt{keys.py} (Cálculo de PK y Propagación):} Realiza el ordenamiento topológico del modelo conceptual. Asigna \texttt{AutoField} a entidades sin identificador explícito, o define la PK manual según los atributos especificados. Maneja las relaciones identificantes (donde la PK del padre se propaga a la PK del hijo).
-    \item \textbf{\texttt{plans.py} (Traducción de Relaciones):} Aplica las reglas estructurales para los 6 patrones de \textit{Idioms}:
-    \begin{itemize}
-        \item \textit{Classification:} Genera un campo \texttt{ForeignKey} en la entidad origen con regla \texttt{SET\_NULL}.
-        \item \textit{Master-Detail / Composition:} Propaga la clave foránea con borrado en cascada (\texttt{CASCADE}) integrada dentro de la clave primaria compuesta del hijo.
-        \item \textit{Is-A:} Genera un \texttt{OneToOneField(primary\_key=True)} en el subtipo apuntando al supertipo.
-        \item \textit{Historic-Reflexive:} Genera dos claves foráneas con \texttt{CASCADE} hacia la entidad reflexiva correspondientes a cada rol definido.
-    \end{itemize}
-    \item \textbf{\texttt{generate.py} (Orquestador):} Valida el diagrama de entrada, invoca a CodeT5 para la generación de atributos, verifica los arreglos resultantes con \texttt{fields\_check.py} y ensambla el archivo \texttt{models.py} final.
+    \item \textbf{\texttt{contract.py} (Validación):} Analizó la sintaxis del \texttt{semantic.json}, validando palabras reservadas, ausencia de caracteres no ASCII, consistencia en roles y detección de dependencias circulares. En el patrón \textit{reflexive} exigió como máximo un rol; en \textit{historic-reflexive} exigió exactamente dos roles; en ambos casos rechazó de forma explícita las claves primarias compuestas.
+    \item \textbf{\texttt{keys.py} (Cálculo de PK y Propagación):} Realizó el ordenamiento topológico del modelo conceptual, asignó \texttt{AutoField} cuando no existió identificador explícito o definió la clave primaria según los atributos indicados y propagó claves en relaciones identificantes. Un identificador entero (\texttt{identifier.type == "int"}) se trató como clave automática (\texttt{\_own\_column:auto}), por lo que con la estrategia \texttt{sequence} (predeterminada) no se conservó un valor entero manual como clave primaria; solo un identificador de otro tipo (por ejemplo, texto) produjo una clave primaria compuesta manual.
+    \item \textbf{\texttt{plans.py} (Traducción de Relaciones):} Aplicó las reglas estructurales para los 6 patrones de \textit{Idioms} (Tabla~\ref{tab:reglas-6-idioms}), apoyándose en \texttt{idiom\_sequences.py} y \texttt{idiom\_constraints.py} (donde \texttt{to\_model} se resolvió con \texttt{model.\_meta.app\_label} y \texttt{to\_model.split(".")[-1]}). Admitió dos estrategias de clave seleccionables mediante \texttt{pk\_strategy} o \texttt{--pk-strategy}: \texttt{sequence} (predeterminada, con \texttt{CompositePrimaryKey} e identificador entero gestionado por \texttt{SequentialIdMixin}) y \texttt{surrogate} (\texttt{AutoField(primary\_key=True)} más \texttt{UniqueConstraint} sobre las columnas de la clave). Con \texttt{sequence}, la opción \texttt{--unique-sequence} añadió \texttt{unique=True} a la columna del contador (a costa de un índice único adicional), mientras que \texttt{surrogate} evitó el bloqueo de tabla (\texttt{LOCK TABLE ... IN EXCLUSIVE MODE}) propio de \texttt{MAX(columna) + 1} en \texttt{SequentialIdMixin}, a cambio de no mantener la clave del diagrama como clave primaria del modelo.
+    \item \textbf{\texttt{generate.py} (Orquestador):} Validó el diagrama de entrada, invocó a \textit{CodeT5} para la generación de atributos, verificó las listas resultantes con \texttt{fields\_check.py} y ensambló el archivo \texttt{models.py} final.
 \end{enumerate}
+
+\paragraph{Decisión sobre \texttt{CASCADE} en \textit{historic-reflexive}}
+En \textit{historic-reflexive}, las dos claves foráneas de la historia se generaron con \texttt{on\_delete=CASCADE}. Esta decisión partió de considerar cada fila de la historia como un registro vinculado a dos instancias de la entidad reflexiva que pierde sentido si se elimina alguna de las partes (como ocurrió en las tablas de transición entre tipos del caso de estudio). El costo de esta regla es que borrar una entidad elimina los registros históricos asociados, lo que se comprobó en \texttt{test\_historic\_reflexive\_borrar\_un\_docente\_borra\_sus\_historiales}. Para escenarios de auditoría donde el historial deba conservarse, la alternativa es \texttt{PROTECT} (que impide el borrado mientras existan registros relacionados; su incorporación en \texttt{plans.py} y la verificación del comportamiento \texttt{SQL} en claves foráneas simples quedan como trabajo futuro). Los nombres \texttt{related\_name} se generaron como \texttt{<idiom><indice>} (por ejemplo, \texttt{classification0} o \texttt{master\_detail2}) y, en \textit{historic-reflexive}, con sufijo por rol.
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
+    \caption{Reglas generadas para los 6 patrones de \textit{Idioms} (respaldadas por pruebas unitarias y contra \texttt{PostgreSQL} 16.2).}
+    \label{tab:reglas-6-idioms}
+    \begin{tabular}{p{2.1cm}p{2.3cm}p{3.6cm}p{1.6cm}p{1.7cm}p{3.2cm}}
+        \hline
+        \textbf{Idiom} & \textbf{Origen a destino} & \textbf{Construcción Django} & \textbf{\texttt{on\_delete}} & \textbf{Nulabilidad} & \textbf{Justificación y límite} \\
+        \hline
+        \textit{Classification} & Clasificado a clasificador & \texttt{ForeignKey} en el origen (uno por rol); hacia clave compuesta: columnas anulables, \texttt{ForeignObject} y \texttt{CompositeForeignKeyConstraint} & \texttt{SET\_NULL} & \texttt{null=True}, \texttt{blank=True} & Relación no identificante; nulabilidad fija por no capturarse cardinalidad mínima (límite de OE4). Alternativa con cardinalidad mínima 1: \texttt{null=False} y \texttt{PROTECT}. \\
+        \hline
+        \textit{Master-detail} & Maestro a detalle & Clave del detalle incluye clave del maestro (\texttt{CompositePrimaryKey} o columnas, \texttt{ForeignObject} y \texttt{CompositeForeignKeyConstraint} si el maestro tiene clave compuesta) & \texttt{CASCADE} & No anulable & Dependencia de existencia del detalle respecto del maestro. \\
+        \hline
+        \textit{Composition} & Componente a compuesto & Igual que \textit{master-detail}; con dos relaciones sobre la misma entidad forma clave con ambas claves y roles (caso \texttt{User\_Rol}) & \texttt{CASCADE} & No anulable & El generador no la distingue estructuralmente de \textit{master-detail} (solo en \texttt{related\_name}); la distinción es semántica del modelo. \\
+        \hline
+        \textit{Is-a} & Supertipo a subtipo & \texttt{OneToOneField  (primary\_key=True)} en el subtipo; comparte clave del supertipo e ignora su propio identificador & \texttt{CASCADE} & No anulable & El subtipo depende del supertipo; sin herencia de clases ni reglas de disyunción, totalidad o solapamiento. Límites: clave simple en supertipo, un supertipo y sin otra relación identificante. \\
+        \hline
+        \textit{Reflexive} & Entidad a sí misma & \texttt{ForeignKey("self")} en la entidad; nombre según rol o entidad y clave & \texttt{SET\_NULL} & \texttt{null=True}, \texttt{blank=True} & Jerarquía con raíz sin padre; al borrar el padre, los hijos quedan sin padre. Máximo 1 rol; sin soporte en clave compuesta. \\
+        \hline
+        \textit{Historic-reflexive} & Reflexiva a historia & Dos \texttt{ForeignKey} (una por rol, sufijos \texttt{\_0} y \texttt{\_1}) dentro de la clave compuesta de la historia más identificador secuencial & \texttt{CASCADE} & No anulable & Registra pares entre dos instancias de la entidad; pierde historial al borrar una parte. Exige 2 roles; sin soporte en clave compuesta. \\
+        \hline
+    \end{tabular}
+\end{table}
 
 \begin{table}[htbp]
     \centering
@@ -235,16 +256,16 @@ Desarrollada en \texttt{Python} puro sin dependencias de librerías de \textit{d
         \hline
         \textbf{Dimensión de Análisis} & \textbf{Primer Prototipo (Enfoque Neuronal Puro)} & \textbf{Segundo Prototipo (Arquitectura Híbrida)} \\
         \hline
-        \textbf{Unidad de Inferencia} & Traducción del JSON completo del diagrama. & Una entidad por llamada (simplificación de contratos). \\
+        \textbf{Unidad de Inferencia} & Traducción del \texttt{JSON} completo del diagrama. & Una entidad por llamada (simplificación de contratos). \\
         \hline
-        \textbf{Manejo de Relaciones} & Delegado completamente a CodeT5 (alta inestabilidad y alucinaciones). & Capa determinística en Python basada en reglas formales y patrones de \textit{Idioms}. \\
+        \textbf{Manejo de Relaciones} & Delegado completamente a \textit{CodeT5} (alta inestabilidad y alucinaciones). & Capa determinística en \texttt{Python} basada en reglas y patrones de \textit{Idioms}. \\
         \hline
-        \textbf{Claves Primarias y Compuestas} & No evaluadas de forma aislada; formaban parte de la generación integral sin contrato estructural. & Algoritmo topológico determinístico y soporte mediante \textit{Mixins}. \\
+        \textbf{Claves Primarias y Compuestas} & No evaluadas de forma aislada; formaban parte de la generación integral sin contrato estructural. & Ordenamiento topológico determinístico y soporte mediante \textit{Mixins}. \\
         \hline
-        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos fuera de dominio (métrica no equiparable directamente). & 100\,\% por atributo sobre los 8 tipos canónicos, incluidos nombres de entidades y atributos no vistos en el entrenamiento (200 atributos; IC 95\,\% [98,1--100]); 31,4\,\% con expresiones de tipo ajenas a esos 8 (Anexo~\ref{anx:experimento-c410}). No mide el archivo completo. \\
+        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos fuera de dominio (métrica no equiparable directamente). & 100 \% por atributo sobre los 8 tipos canónicos, incluidos nombres de entidades y atributos no vistos en el entrenamiento (200 atributos; IC 95 \% [98,1--100]); 31,4 \% con expresiones de tipo ajenas a esos 8 (Anexo~\ref{anx:experimento-c410}). No mide el archivo completo. \\
         \hline
     \end{tabular}
-    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Nota: cada prototipo fue evaluado con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
+    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Cada prototipo se evaluó con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
     \label{tab:comparativa-prototipos}
 \end{table}
 
