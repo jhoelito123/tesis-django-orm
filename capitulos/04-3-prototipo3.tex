@@ -16,7 +16,27 @@ Debido a que el generador requiere Python, PyTorch y el modelo CodeT5-base (~220
 \subsection{Optimización del rendimiento de inferencia}
 \label{subsec:p3-optimizacion}
 
-Durante las pruebas de integración en entornos de procesamiento con CPU, se evaluaron estrategias para reducir la latencia del modelo CodeT5. Al implementar procesamiento por lotes (\textit{batching}) de 8 a 16 elementos y búsqueda voraz (\textit{greedy search} con num\_beams = 1), se logró acelerar la inferencia entre 3 y 6,5 veces en comparación con la estrategia secuencial con haces, manteniendo un 100\% de precisión (\textit{Exact Match}) en conjuntos de prueba fuera de distribución (OOD).
+Para verificar el efecto de la decodificación voraz (\texttt{num\_beams=1}) y el procesamiento por lotes (\texttt{batch\_size=8}) frente a la configuración secuencial con búsqueda por haz (\texttt{num\_beams=4}, \texttt{batch\_size=1}), se ejecutó \texttt{bench\_generate.py} con 5 repeticiones (más calentamiento previo) sobre \texttt{input/semantic2.json} (8 entidades con atributos), con el modelo ya cargado en memoria (tiempo de carga: $3{,}73\,\mathrm{s}$) y 4 hilos en \texttt{PyTorch}. Todas las variantes produjeron exactamente los mismos resultados que la línea base (\texttt{8/8} entidades coincidentes).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Latencia y factor de aceleración por estrategia de inferencia sobre \texttt{semantic2.json} (8 entidades, 5 repeticiones en CPU, 4 hilos).}
+\label{tab:rendimiento-bench-generate}
+\begin{tabular}{p{0.27\textwidth}p{0.08\textwidth}p{0.08\textwidth}p{0.10\textwidth}p{0.13\textwidth}p{0.09\textwidth}p{0.15\textwidth}}
+\hline
+\textbf{Estrategia} & \textbf{Batch} & \textbf{Beams} & \textbf{Entid.} & \textbf{Media (s)} & \textbf{DE (s)} & \textbf{Aceleración} \\
+\hline
+Secuencial (base) & 1 & 4 & 8 & $11{,}97$ & $0{,}77$ & $1{,}00\times$ (med. $1{,}00\times$) \\
+Secuencial voraz & 1 & 1 & 8 & $7{,}68$ & $0{,}29$ & $1{,}56\times$ (med. $1{,}52\times$) \\
+Lote 8 / 4 haces & 8 & 4 & 8 & $6{,}47$ & $3{,}73$ & $1{,}85\times$ (med. $2{,}47\times$) \\
+Lote 8 / voraz & 8 & 1 & 8 & $2{,}44$ & $0{,}13$ & $4{,}90\times$ (med. $4{,}80\times$) \\
+\hline
+\end{tabular}
+\end{table}
+
+La combinación de lotes de tamaño 8 y decodificación voraz redujo la latencia de $11{,}97\,\mathrm{s}$ a $2{,}44\,\mathrm{s}$ en media ($4{,}90\times$; mediana de $11{,}62\,\mathrm{s}$ a $2{,}42\,\mathrm{s}$, $4{,}80\times$) sobre un diagrama de 8 entidades en CPU, sin alterar las salidas generadas. Se observa también mayor variabilidad en el lote con 4 haces ($\mathrm{DE} = 3{,}73\,\mathrm{s}$), atribuible a la contención de hilos y memoria en ejecución local sobre CPU.
 
 \subsection{Flujo de integración en la interfaz de usuario}
 \label{subsec:p3-flujo-ui}
