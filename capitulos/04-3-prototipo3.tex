@@ -94,7 +94,7 @@ El sistema institucional procesado comprende un total de 18 entidades relacional
     \label{fig:esquema-dbs-original}
 \end{figure}
 
-Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor híbrido procesó el contrato semántico y generó de manera totalmente automatizada el archivo \texttt{models.py} correspondiente.
+Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor híbrido procesó el contrato semántico y genera \texttt{models.py} de forma automatizada; la migración inicial puede requerir ajuste manual en escenarios con claves primarias compuestas y dependencias foráneas referenciadas por terceros modelos.
 
 \begin{figure}[htbp]
     \centering
@@ -361,23 +361,35 @@ transicion\_estado\_admision & Transicion\_estado\_admision & Reflexivo históri
 \end{table}
 \endgroup
 
-\subsection{Hallazgo Técnico y Desafíos en la Gestión de Migraciones ORM}
-Durante el proceso de validación e integración en el entorno real, se identificó un desafío técnico colateral concerniente al comportamiento interno del generador de esquemas de Django al operar con claves primarias compuestas (\textit{CompositePrimaryKey}) combinadas con relaciones foráneas.
+\subsection{Limitación: Orden de las Operaciones en la Migración Inicial}
+\label{subsec:hallazgo-migraciones-orm}
 
-\paragraph{El Conflicto entre \texttt{CreateModel} y \texttt{AddField}}
-Al ejecutar la instrucción de generación de migraciones (\textit{makemigrations}), el ORM construía una operación inicial de tipo \textit{CreateModel} que intentaba referenciar una clave foránea antes de que el campo respectivo formara parte oficial de la estructura del modelo, difiriendo su inclusión mediante una instrucción posterior de tipo \textit{AddField}. Esta asincronía estructural derivaba en una excepción de resolución de campos (\textit{FieldDoesNotExist}) al momento de aplicar los cambios en la base de datos (\textit{migrate}):
+Durante la validación del caso de estudio del sistema de admisiones (18 entidades en la aplicación \texttt{admisiones}, ejecutada sobre PostgreSQL), se identificó una limitación al aplicar la migración inicial generada por Django a partir del \texttt{models.py} producido. En la ejecución observada con Django 6.1.3, la aplicación de migraciones falló con la excepción \texttt{FieldDoesNotExist}:
+
 \begin{quote}
-    \textit{``Razon\_anulacion has no field named 'id\_tipo\_razon\_anulacion'''}
+    \texttt{Razon\_anulacion has no field named 'id\_tipo\_razon\_anulacion'}
 \end{quote}
 
-\paragraph{Análisis Metodológico}
-Es importante destacar que este obstáculo no constituyó una deficiencia lógica en la herramienta de traducción ni en el diseño del modelo conceptual, sino una limitación operativa del framework ante estructuras relacionales anidadas complejas. Como solución arquitectónica para asegurar la atomicidad del esquema, se estructuraron de manera explícita los campos relacionales dentro de la operación \textit{CreateModel} inicial, garantizando una ejecución fluida y sin errores.
+\paragraph{Causa técnica y reproducción aislada}
+En la migración generada, la operación \texttt{CreateModel} de \texttt{Razon\_anulacion} definía una \texttt{CompositePrimaryKey} sobre los campos \texttt{id\_razon\_anulacion} e \texttt{id\_tipo\_razon\_anulacion}, pero el segundo campo ---correspondiente a una clave foránea--- no figuraba dentro de dicha operación inicial. Django emitía su incorporación más adelante mediante una operación \texttt{AddField} ubicada después de crear \texttt{Admision} y \texttt{Admision\_periodo}, modelos que referencian a \texttt{Razon\_anulacion}. Como resultado, la migración intentaba resolver una clave primaria compuesta sobre un campo aún inexistente. Se infiere que el optimizador de migraciones de Django no reincorporó ese \texttt{AddField} al \texttt{CreateModel} debido a la operación intermedia que referencia al modelo, aunque esta hipótesis no se verificó directamente en el código fuente de Django.
+
+Para aislar el comportamiento del generador de código frente al comportamiento del \textit{framework}, se reprodujo el escenario con tres modelos escritos manualmente: un modelo padre, un modelo con clave primaria compuesta que incluye una clave foránea hacia el padre y un tercer modelo con un \texttt{ForeignObject} hacia el segundo. Al eliminar el tercer modelo o renombrar el padre para alterar su orden alfabético, la migración se aplicó sin error. Este comportamiento coincide con el reporte \texttt{\#37337} del sistema de incidencias de Django, cerrado como \textit{worksforme}.
+
+\paragraph{Intervención en la migración y alcance de la limitación}
+Para continuar con la validación en el entorno de pruebas sobre PostgreSQL (con la migración ajustada en Django 6.0.6 para la aplicación \texttt{admisiones}), la migración inicial se modificó manualmente en tres puntos específicos, sin alterar el resto del archivo:
+
+\begin{enumerate}
+    \item Se desplazó la creación de \texttt{Tipo\_razon\_anulacion} antes de la creación de \texttt{Razon\_anulacion}.
+    \item Se incorporó el campo de clave foránea \texttt{id\_tipo\_razon\_anulacion} dentro de la operación \texttt{CreateModel} de \texttt{Razon\_anulacion}.
+    \item Se eliminó la operación \texttt{AddField} redundante posterior.
+\end{enumerate}
+
+Tras estos ajustes, la migración se aplicó sin errores. En consecuencia, el generador produce un archivo \texttt{models.py} válido, pero la migración inicial generada por Django puede requerir ajuste manual cuando una clave primaria compuesta involucra una clave foránea y otro modelo la referencia. Esta condición queda registrada como limitación del trabajo; no se evaluaron diseños alternativos como añadir una columna entera en la clave combinada con \texttt{ForeignObject}.
 
 \subsection{Verificación Final de Integridad y Esquema en Base de Datos}
-Tras superar los ajustes de orden en las operaciones de migración, se ejecutó con éxito la actualización del esquema sobre el motor de base de datos relacional PostgreSQL:
+Tras aplicar los ajustes puntuales descritos en la migración inicial, se completó la actualización del esquema sobre PostgreSQL.
 
-Finalmente, la inspección visual del esquema resultante en la base de datos permitió confirmar que las claves primarias compuestas, los campos foráneos personalizados y las restricciones relacionales complejas se estructuraron de manera idéntica al diseño conceptual de origen.
-
+Finalmente, la inspección del esquema resultante en la base de datos permitió verificar que las estructuras de tablas, claves primarias compuestas, claves foráneas y restricciones soportadas por el generador se aplicaron en PostgreSQL conforme al diseño esperado dentro del alcance definido para el prototipo.
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
