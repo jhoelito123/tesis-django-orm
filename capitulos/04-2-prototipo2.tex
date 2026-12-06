@@ -22,7 +22,40 @@ Ambos componentes interactúan exclusivamente mediante el intercambio de estruct
     \label{fig:arquitectura-hibrida-p2}
 \end{figure}
 
-\newpage
+\subsubsection{Evaluación del Aporte de CodeT5 frente a la Tabla de Tipos}
+\label{subsec:evaluacion-codet5-vs-tabla}
+
+Se evaluó si CodeT5 aporta una ventaja medible respecto de la tabla determinista de tipos (\texttt{typemap.py}) en la traducción de atributos a campos de Django. Se compararon tres brazos sobre el mismo conjunto de atributos con semilla fija (\texttt{0}) y en el mismo orden: la tabla del sistema (\texttt{typemap.py} sobre los 8 tipos canónicos: \texttt{string}, \texttt{int}, \texttt{float}, \texttt{boolean}, \texttt{date}, \texttt{time}, \texttt{decimal} y \texttt{binary}); la tabla con un normalizador (minúsculas, sinónimos SQL y en español, \texttt{varchar(n)} y \texttt{numeric(p,s)}), que constituye la línea base más exigente que podría construir un desarrollador sin recurrir a un modelo; y \texttt{Salesforce/codet5-base} \cite{wang2021codet5, raffel2020t5} ajustado (aproximadamente 220 millones de parámetros, versión v6), con decodificación voraz (\texttt{num\_beams=1}) y lotes de 8 \textit{prompts}, con el modelo previamente cargado en memoria. La unidad de análisis fue el atributo y la métrica principal fue la exactitud por coincidencia exacta de la línea generada (por ejemplo, \texttt{nombre = models.CharField(max\_length=255)}), acompañada de la exactitud de la clase de campo e intervalos de confianza de Wilson al 95\,\% \cite{wilson1927}.
+
+El conjunto principal (Corrida A, dominio real) constó de 200 atributos en 34 entidades ($\le 6$ atributos por entidad) con los 8 tipos canónicos y nombres de entidad y atributo no presentes en el \textit{dataset} de entrenamiento (8 tipos $\times$ 25 repeticiones). La medición de latencia se realizó sobre este conjunto, con el modelo ya cargado en CPU, en un equipo con procesador Intel Core i5-6400 (4 núcleos y 4 hilos, 2,70\,GHz), 8,0\,GB de memoria RAM (2133\,MHz) y unidad HDD, utilizando \texttt{PyTorch} 2.14.1 y \texttt{transformers} 4.57.6.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Resultados en el dominio real (Corrida A, $n = 200$ atributos en 34 entidades; IC de Wilson al 95\,\%). El tiempo excluye la carga inicial del modelo.}
+\label{tab:corrida-a-dominio-real}
+\begin{tabular}{p{0.23\textwidth}p{0.22\textwidth}p{0.15\textwidth}p{0.14\textwidth}p{0.18\textwidth}}
+\hline
+\textbf{Brazo} & \textbf{Exactitud línea} & \textbf{IC 95\,\%} & \textbf{Exactitud clase} & \textbf{Tiempo (34 ent.)} \\
+\hline
+Tabla (\texttt{typemap.py}) & 100\,\% (200/200) & [98,1--100] & 100\,\% & $< 0{,}001\,\mathrm{s}$ \\
+Tabla + normalizador & 100\,\% (200/200) & [98,1--100] & 100\,\% & $0{,}001\,\mathrm{s}$ \\
+CodeT5 v6 & 100\,\% (200/200) & [98,1--100] & 100\,\% & $63{,}7\,\mathrm{s}$ ($\approx 1{,}9\,\mathrm{s}$/ent.) \\
+\hline
+\end{tabular}
+\end{table}
+
+En el dominio cerrado del diagramador, los tres brazos alcanzaron la misma exactitud (100\,\%, IC 95\,\% [98,1--100]), por lo que no se observó ventaja de CodeT5. El modelo requirió $63{,}7\,\mathrm{s}$ para las 34 entidades ($\approx 1{,}9\,\mathrm{s}$ por entidad) y alrededor de $850\,\mathrm{MB}$ en disco, frente a menos de $1\,\mathrm{ms}$ de la tabla. Este resultado es coherente con el diseño del sistema: la salida esperada corresponde a una correspondencia fija de 8 tipos a 8 campos que la tabla ya contiene, y el modelo solo traduce los atributos de una entidad a líneas de campo, mientras que claves, relaciones y ensamblado pertenecen a la capa determinista. En consecuencia, la corrección del código generado no depende del modelo, sino de la capa determinista y de la comprobación de su salida (\texttt{fields\_check}), que contrasta la clase de campo generada con la esperada para el tipo declarado.
+
+De forma complementaria y exploratoria (Corrida B, detallada en el Anexo~\ref{anx:experimento-c410}), se evaluaron 255 atributos en 43 entidades (51 expresiones reservadas para prueba $\times$ 5 repeticiones) repartidas en seis categorías: \texttt{canonical} (40), \texttt{case} (30), \texttt{sql} (30), \texttt{param} (80), \texttt{es} (45) y \texttt{nl} (30). En esta corrida, CodeT5 obtuvo 31,4\,\% de coincidencia exacta de línea (IC 95\,\% [26,0--37,3]; 80/255) y 52,2\,\% en clase de campo, frente a 88,2\,\% de coincidencia exacta de la tabla con normalizador y 15,7\,\% de la tabla sin normalizar, con un tiempo de $182{,}4\,\mathrm{s}$ para las 43 entidades. De las 255 salidas de CodeT5, 80 coincidieron exactamente, 53 acertaron la clase pero variaron los parámetros (emitiendo por lo general valores por defecto como \texttt{max\_length=255}, \texttt{max\_digits=10} o \texttt{decimal\_places=2}), 73 presentaron clase incorrecta —de las cuales 69 correspondieron a clases inexistentes en Django, como \texttt{NumericField} (15 veces), \texttt{VARCHAR}, \texttt{BlobField}, \texttt{RealField}, \texttt{DatetimeField}, \texttt{MonedaField}, \texttt{CadenaField} o \texttt{ByteField} (5 o 6 veces cada una)— y 49 no produjeron ninguna línea utilizable para el atributo.
+
+\paragraph{Hallazgo metodológico.} En la Corrida B, 3 atributos canónicos o en mayúsculas (\texttt{float}, \texttt{BINARY} y \texttt{Decimal}) fallaron no por el tipo en sí, sino porque otros atributos no canónicos dentro de la misma entidad desordenaron la salida del modelo (en una entidad no se obtuvo ninguna línea utilizable y en otra solo una). Por ello, la exactitud en el dominio real se midió exclusivamente con entidades de tipos canónicos (Corrida A), y el 97,5\,\% de la subcategoría \texttt{canonical} en la Corrida B no se reporta como exactitud en el dominio. Asimismo, el contrato semántico rechaza tipos fuera de los 8 admitidos, de modo que las expresiones no canónicas de la Corrida B no ingresan al modelo durante la operación normal del sistema.
+
+\paragraph{Amenazas a la validez.} Las respuestas esperadas y las reglas del normalizador fueron definidas por un solo autor; las expresiones no canónicas de la Corrida B son sintéticas; se evaluó un único modelo con una configuración de decodificación (\texttt{num\_beams=1}); y la medición se ejecutó en un equipo personal.
+
+\paragraph{Conclusión de la comparación.} CodeT5 reproduce con exactitud la correspondencia de tipos en el dominio cerrado, pero no supera a la tabla en el dominio real ni generaliza de forma fiable fuera de él. Se mantuvo como componente intercambiable (\texttt{attributes=codet5|table}), y el aporte principal del trabajo se sitúa en la representación semántica y en el motor de reglas por Idioms.
+
 \subsection{Arquitectura del Sistema (Modelo C4)}
 \label{subsec:arquitectura-c4}
 

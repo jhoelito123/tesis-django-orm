@@ -386,6 +386,51 @@ En lugar de transcribir las decenas de registros intermedios cada 10 pasos de \t
 }
 \end{lstlisting}
 
+\chapter{Experimento Comparativo Tabla vs.\ CodeT5 y Trazabilidad (\texttt{exp\_c4\_10})}
+\label{anx:experimento-c410}
+
+Este anexo reúne el desglose por categoría de la Corrida B (evaluación exploratoria fuera del dominio cerrado) y la organización de los scripts, pruebas y salidas generadas en el directorio \texttt{exp\_c4\_10/} del repositorio.
+
+\section{Desglose de la Corrida B por categoría ($n = 255$)}
+La Tabla~\ref{tab:corrida-b-categorias} detalla la coincidencia exacta de línea por categoría en la Corrida B (51 expresiones de prueba $\times$ 5 repeticiones = 255 atributos en 43 entidades).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Coincidencia exacta de línea por categoría en la Corrida B ($n = 255$).}
+\label{tab:corrida-b-categorias}
+\begin{tabular}{p{0.24\textwidth}p{0.10\textwidth}p{0.14\textwidth}p{0.18\textwidth}p{0.26\textwidth}}
+\hline
+\textbf{Categoría} & \textbf{$n$} & \textbf{Tabla} & \textbf{Tabla + norm.} & \textbf{CodeT5 v6 (línea / clase)} \\
+\hline
+\texttt{canonical} (mezclado) & 40 & 100\,\% & 100\,\% & 97{,}5\,\% / 97{,}5\,\% \\
+\texttt{case} (\texttt{STRING}, \texttt{Int}\dots) & 30 & 0\,\% & 100\,\% & 93{,}3\,\% / 93{,}3\,\% \\
+\texttt{es} (\textit{«fecha y hora»}\dots) & 45 & 0\,\% & 100\,\% & 0\,\% / 0\,\% \\
+\texttt{nl} (\textit{«sí/no»}\dots) & 30 & 0\,\% & 100\,\% & 10{,}0\,\% / 16{,}7\,\% \\
+\texttt{param} (\texttt{varchar(150)}\dots) & 80 & 0\,\% & 100\,\% & 1{,}2\,\% / 65{,}0\,\% \\
+\texttt{sql} (\texttt{bytea}, \texttt{datetime}\dots) & 30 & 0\,\% & 100\,\% & 30{,}0\,\% / 30{,}0\,\% \\
+\hline
+\textbf{Total} & \textbf{255} & \textbf{15{,}7\,\%} & \textbf{88{,}2\,\%} & \textbf{31{,}4\,\% [26,0--37,3] / 52{,}2\,\%} \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Archivos y comandos de ejecución en \texttt{exp\_c4\_10/}}
+El paquete experimental \texttt{exp\_c4\_10/} incluye \texttt{cases.py} (casos con respuesta esperada), \texttt{baselines.py} (implementación de la tabla y del normalizador), \texttt{run\_experiment.py} (corredor de experimentos), \texttt{tests/test\_exp\_c4\_10.py} (7 pruebas automatizadas) y \texttt{README.md}, produciendo las salidas \texttt{resultados.md}/\texttt{.json} (Corrida B) y \texttt{resultados\_canonico.md}/\texttt{.json} (Corrida A).
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, caption={Comandos de ejecución y pruebas de \texttt{exp\_c4\_10/}}, label={lst:cmds-exp-c410}]
+# Corrida B (exploratoria, fuera del dominio)
+python exp_c4_10/run_experiment.py --model ./codet5-django-v6
+
+# Corrida A (dominio canonico, 25 repeticiones)
+python exp_c4_10/run_experiment.py --model ./codet5-django-v6 --categories canonical --reps 25 \
+       --out exp_c4_10/resultados_canonico
+
+# Pruebas unitarias del experimento
+python -m pytest -q exp_c4_10/tests
+\end{lstlisting}
+
 \chapter{Módulo de Restricciones Compuestas (\texttt{idiom\_constraints.py})}
 \label{anx:idiom-constraints}
 
