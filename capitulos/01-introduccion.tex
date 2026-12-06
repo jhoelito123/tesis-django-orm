@@ -36,7 +36,7 @@ Desarrollar un módulo generador de código Django ORM que traduzca diagramas en
     \item Analizar la Gramática de Idioms y el Árbol de Análisis Sintáctico del sistema existente para comprender la estructura de datos que representa los modelos Entidad-Relación.
     \item Diseñar el mecanismo de conversión híbrido que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis del ORM de Django, combinando reglas deterministas y generación basada en CodeT5.
     \item Implementar el módulo generador de código para producir las definiciones en \texttt{models.py} de Django, incluyendo campos, restricciones como \texttt{on\_delete} y el soporte de claves y relaciones compuestas.
-    \item Implementar las reglas de validación y restricción para que el generador maneje adecuadamente las cardinalidades de las relaciones y las propiedades de los campos de Django (por ejemplo, \texttt{unique=True} y \texttt{null=True}).
+    \item Implementar las reglas de validación y restricción para que el generador aplique las cardinalidades y patrones relacionales definidos en la gramática de \textit{Idioms} y genere las restricciones correspondientes en Django ORM (incluyendo claves y restricciones compuestas).
     \item Realizar pruebas unitarias y de integración, incluyendo la migración del código generado en PostgreSQL, para validar su coherencia y funcionalidad.
 \end{enumerate}
 
@@ -51,19 +51,20 @@ Desarrollar un módulo generador de código Django ORM que traduzca diagramas en
 \subsection{Alcance}
 El alcance del presente proyecto comprende los siguientes aspectos técnicos y funcionales:
 \begin{itemize}
-    \item \textbf{Integración con el diagramador:} El sistema procesa exclusivamente las representaciones semánticas derivadas de la gramática de \textit{idioms} definida para el modelado conceptual específico del proyecto.
-    \item \textbf{Generación para Django ORM:} El mapeo y la traducción de código están acotados de manera exclusiva al \textit{framework} Django (mínimo Django $\ge$ 5.2 por el uso de \texttt{CompositePrimaryKey}, probado con Django 6.1.3 y Python 3.12.10), abarcando la definición de modelos, campos y relaciones.
+    \item \textbf{Integración con el diagramador:} El sistema procesa exclusivamente las representaciones semánticas derivadas de la gramática de \textit{idioms} definida para el modelado conceptual específico del proyecto, mediante una arquitectura híbrida que combina reglas deterministas y un modelo CodeT5 ajustado.
+    \item \textbf{Generación para Django ORM:} El mapeo y la generación de código están acotados de manera exclusiva al \textit{framework} Django (mínimo Django 5.2 por el uso de \texttt{CompositePrimaryKey}, probado con Django 6.1.3 y Python 3.12.10), abarcando modelos, campos, claves y restricciones verificadas mediante migraciones en PostgreSQL.
     \item \textbf{Soporte de Patrones:} Se contempla la traducción de entidades, atributos y los patrones relacionales formales (clasificación, composición, maestro-detalle, reflexivos, reflexivos con historia y generalización IS-A).
-    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio \textit{backend} en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}), sobre un stack de referencia compuesto por Python 3.12.10, Django $\ge$ 5.2 (probado con 6.1.3), PostgreSQL 16, PyTorch 2.x y \texttt{transformers} 4.57.6.
-    \item \textbf{Evaluación Experimental:} El sistema se evaluó empíricamente con conjuntos de entrenamiento, validación y prueba fuera de distribución (OOD) bajo una metodología de prototipos evolutivos.
+    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio \textit{backend} en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}), sobre un stack de referencia compuesto por Python 3.12.10, Django 5.2 o superior (probado con 6.1.3), PostgreSQL 16, PyTorch 2.x y \texttt{transformers} 4.57.6.
+    \item \textbf{Evaluación Experimental:} El sistema se evaluó empíricamente con conjuntos de entrenamiento, validación y prueba fuera de distribución (OOD) bajo una metodología de prototipos evolutivos, manteniendo un dominio cerrado de ocho tipos canónicos en la generación de atributos.
 \end{itemize}
 
 \subsection{Limitaciones}
 Con el fin de delimitar los objetivos de la investigación, se establecen las siguientes limitaciones:
 \begin{itemize}
-    \item \textbf{Alcance acotado de la Interfaz de Usuario:} El proyecto se centra exclusivamente en el motor de traducción y el servicio backend. Aunque se integró un componente mínimo de comunicación (como botones de activación e indicadores de estado) dentro del diagrama desarrollado por terceros, el proyecto no contempla el diseño, desarrollo ni la reestructuración integral de la interfaz gráfica de usuario ni del motor de diagramación.
-    \item \textbf{Restricción de Frameworks de Destino:} La generación de código se limita estrictamente a Django ORM; el sistema no soporta la traducción automática hacia otros frameworks o lenguajes de programación (como Node.js, Spring Boot o Laravel).
-    \item \textbf{Dependencia de la Gramática:} Cualquier modificación o extensión que se requiera realizar sobre los diagramas y que escape a los \textit{idioms} formalizados requerirá una actualización de la gramática en ANTLR y del parser asociado.
+    \item \textbf{Alcance acotado de la Interfaz de Usuario:} El proyecto se centra exclusivamente en el motor generador y el servicio \textit{backend}. Aunque se integró un componente mínimo de comunicación (como botones de activación e indicadores de estado) dentro del diagramador desarrollado por terceros, el proyecto no contempla el diseño, desarrollo ni la reestructuración integral de la interfaz gráfica de usuario ni del motor de diagramación.
+    \item \textbf{Cardinalidades mínimas/máximas, nulabilidad y unicidad:} El editor de entidades y el esquema semántico actual no capturan multiplicidades mínimas y máximas arbitrarias ni propiedades de nulabilidad (\texttt{null}) o unicidad (\texttt{unique}) por atributo o relación, por lo que su traducción automática no forma parte de esta implementación.
+    \item \textbf{Restricción de Frameworks de Destino:} La generación de código se limita estrictamente a Django ORM; el sistema no soporta la traducción automática hacia otros \textit{frameworks} o lenguajes de programación (como Node.js, Spring Boot o Laravel).
+    \item \textbf{Dependencia de la Gramática:} Cualquier modificación o extensión que se requiera realizar sobre los diagramas y que escape a los \textit{idioms} formalizados requerirá una actualización de la gramática en ANTLR y del \textit{parser} asociado.
     \item \textbf{Restricciones de Hardware y Despliegue:} El rendimiento de la inferencia neuronal y el ajuste fino (\textit{fine-tuning}) del modelo CodeT5 están condicionados a las capacidades de cómputo del hardware local utilizado. El proyecto no incluye el despliegue en producción en servidores en la nube ni la gestión de alta concurrencia en red pública.
 \end{itemize}
 
