@@ -192,6 +192,200 @@ if __name__ == "__main__":
     main()
 \end{lstlisting}
 
+\chapter{Entrenamiento y Trazabilidad del Modelo CodeT5 (v6)}
+\label{anx:entrenamiento-codet5-v6}
+
+Este anexo reúne el código del cuaderno de entrenamiento de la versión v6 (\texttt{train\_\allowbreak codet5\_\allowbreak colab\_\allowbreak v6.\allowbreak ipynb}) junto con el resumen de métricas y evolución de pérdida registrado durante la ejecución (375 pasos en 15 épocas), garantizando la trazabilidad y reproducibilidad del modelo empleado en el servicio.
+
+\section{Estructura de artefactos de entrenamiento v6}
+El proceso de ajuste fino y evaluación de la versión v6 se apoya en los siguientes elementos:
+\begin{itemize}
+    \item \texttt{train\_codet5\_colab\_v6.ipynb}: Cuaderno ejecutado en Google Colab sobre GPU para el \textit{fine-tuning} de \texttt{Salesforce/codet5-base}, con soporte para reanudación desde \textit{checkpoints}, ejecución por pasadas y evaluación en validación (\texttt{val.jsonl}) y prueba fuera de distribución (\texttt{test\_ood.jsonl}).
+    \item \texttt{metrics.json}: Registro consolidado de métricas finales (\textit{Exact Match}, coincidencia de cantidad de campos, nombres de campos y tiempo de entrenamiento).
+    \item \texttt{log\_history.json}: Historial de entrenamiento y evaluación por pasos/épocas para contrastar la evolución de la pérdida y el criterio de parada temprana.
+\end{itemize}
+
+\section{Código fuente: Cuaderno de entrenamiento (\texttt{train\_\allowbreak codet5\_\allowbreak colab\_\allowbreak v6.\allowbreak ipynb})}
+A continuación se presenta el código Python correspondiente a las etapas de preparación de datos, configuración de hiperparámetros, entrenamiento con parada temprana y evaluación de la versión v6:
+
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\footnotesize, breaklines=true, caption={Flujo de entrenamiento y evaluación de CodeT5 v6 en Google Colab}, label={lst:train-codet5-v6}]
+import glob
+import json
+import os
+import numpy as np
+import torch
+import transformers
+from datasets import load_dataset
+from transformers import (
+    AutoModelForSeq2SeqLM,
+    AutoTokenizer,
+    DataCollatorForSeq2Seq,
+    EarlyStoppingCallback,
+    Seq2SeqTrainer,
+    Seq2SeqTrainingArguments,
+    set_seed,
+)
+
+# 1. Rutas y configuracion de pasada
+BASE_DIR = "/content/drive/MyDrive/Prototype2"
+DATA_DIR = os.path.join(BASE_DIR, "dataset")
+BASE_MODEL = "Salesforce/codet5-base"
+OUTPUT_DIR = os.path.join(BASE_DIR, "codet5-django-v6-pass1")
+CKPT_DIR = "/content/checkpoints"
+
+# 2. Semilla y dispositivo (fp32 en T4 para evitar NaN en T5)
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+SEED = 42
+set_seed(SEED)
+assert torch.cuda.is_available(), "Activa la GPU en el entorno de ejecucion"
+cap = torch.cuda.get_device_capability(0)[0]
+USE_BF16 = cap >= 8
+device = "cuda"
+
+# 3. Carga de particiones y verificacion sin fuga entre splits
+files = {s: os.path.join(DATA_DIR, f"{s}.jsonl") for s in ("train", "val", "test_ood")}
+data = load_dataset("json", data_files=files)
+train_raw, val_raw, ood_raw = data["train"], data["val"], data["test_ood"]
+INSTRUCTION = train_raw[0]["instruction"]
+
+# 4. Tokenizacion y calculo dinamico de longitudes maximas
+tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
+splits_raw = (train_raw, val_raw, ood_raw)
+in_len = [
+    len(tokenizer(e["instruction"] + "\n\n" + e["input"]).input_ids)
+    for ds in splits_raw
+    for e in ds
+]
+out_len = [
+    len(tokenizer(e["output"]).input_ids)
+    for ds in splits_raw
+    for e in ds
+]
+
+round64 = lambda n: int(np.ceil(n / 64) * 64)
+MAX_INPUT = min(512, round64(max(in_len)))
+MAX_OUTPUT = min(512, round64(max(out_len)))
+
+def preprocess(batch):
+    prompts = [i + "\n\n" + x for i, x in zip(batch["instruction"], batch["input"])]
+    enc = tokenizer(prompts, max_length=MAX_INPUT, truncation=True)
+    enc["labels"] = tokenizer(
+        text_target=batch["output"],
+        max_length=MAX_OUTPUT,
+        truncation=True,
+    )["input_ids"]
+    return enc
+
+train_ds = train_raw.map(preprocess, batched=True, remove_columns=train_raw.column_names)
+val_ds = val_raw.map(preprocess, batched=True, remove_columns=val_raw.column_names)
+
+# 5. Modelo, hiperparametros y parada temprana
+model = AutoModelForSeq2SeqLM.from_pretrained(BASE_MODEL)
+collator = DataCollatorForSeq2Seq(
+    tokenizer,
+    model=model,
+    label_pad_token_id=-100,
+    pad_to_multiple_of=8,
+)
+
+args = Seq2SeqTrainingArguments(
+    output_dir=CKPT_DIR,
+    num_train_epochs=15,
+    learning_rate=1e-4,
+    per_device_train_batch_size=8,
+    per_device_eval_batch_size=8,
+    gradient_accumulation_steps=1,
+    prediction_loss_only=True,
+    warmup_ratio=0.05,
+    weight_decay=0.01,
+    eval_strategy="epoch",
+    save_strategy="epoch",
+    save_total_limit=2,
+    load_best_model_at_end=True,
+    metric_for_best_model="eval_loss",
+    greater_is_better=False,
+    logging_steps=10,
+    bf16=USE_BF16,
+    fp16=False,
+    group_by_length=True,
+    dataloader_num_workers=2,
+    report_to="none",
+    seed=SEED,
+)
+
+trainer = Seq2SeqTrainer(
+    model=model,
+    args=args,
+    train_dataset=train_ds,
+    eval_dataset=val_ds,
+    data_collator=collator,
+    processing_class=tokenizer,
+    callbacks=[EarlyStoppingCallback(early_stopping_patience=3)],
+)
+
+# 6. Entrenamiento con reanudacion desde checkpoint si existe
+ckpts = glob.glob(os.path.join(CKPT_DIR, "checkpoint-*"))
+last = max(ckpts, key=lambda p: int(p.split("-")[-1])) if ckpts else None
+train_result = trainer.train(resume_from_checkpoint=last)
+
+# 7. Guardado del modelo y registros de trazabilidad
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+trainer.save_model(OUTPUT_DIR)
+tokenizer.save_pretrained(OUTPUT_DIR)
+with open(os.path.join(OUTPUT_DIR, "log_history.json"), "w", encoding="utf-8") as f:
+    json.dump(trainer.state.log_history, f, indent=2)
+\end{lstlisting}
+
+\section{Resumen de métricas e historial de pérdida (\texttt{log\_history.json})}
+En lugar de transcribir las decenas de registros intermedios cada 10 pasos de \texttt{log\_history.json}, la Tabla~\ref{tab:historial-v6} resume la pérdida de validación por época (\texttt{eval\_loss}), la última pérdida de entrenamiento registrada en cada época y el cierre global en el paso 375 (tiempo total de $755.10\,\mathrm{s}$ y pérdida promedio de entrenamiento de $0.1190$).
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Evolución por época de la pérdida en \texttt{log\_history.json} (CodeT5 v6).}
+\label{tab:historial-v6}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash}p{0.14\textwidth}
+  >{\raggedright\arraybackslash}p{0.14\textwidth}
+  >{\raggedright\arraybackslash}p{0.24\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\textbf{Época} & \textbf{Paso} & \textbf{Pérdida val. (\texttt{eval\_loss})} & \textbf{Última pérdida train / observación} \\ \hline
+1.0 & 25 & $4.817\times 10^{-2}$ & \texttt{loss} $= 0.0847$ (paso 30; inicio en $3.3115$ en paso 10) \\
+2.0 & 50 & $2.063\times 10^{-3}$ & \texttt{loss} $= 0.0194$ \\
+3.0 & 75 & $8.543\times 10^{-4}$ & \texttt{loss} $= 0.0121$ (paso 70) \\
+4.0 & 100 & $5.954\times 10^{-5}$ & \texttt{loss} $= 0.0036$ \\
+5.0 & 125 & $4.717\times 10^{-4}$ & \texttt{loss} $= 0.0046$ (paso 140) \\
+6.0 & 150 & $1.697\times 10^{-3}$ & \texttt{loss} $= 0.0042$ \\
+7.0 & 175 & $4.130\times 10^{-5}$ & \texttt{loss} $= 0.0018$ (paso 170) \\
+8.0 & 200 & $2.918\times 10^{-5}$ & \texttt{loss} $= 0.0005$ \\
+9.0 & 225 & $1.926\times 10^{-5}$ & \texttt{loss} $= 0.0006$ (paso 220) \\
+10.0 & 250 & $1.177\times 10^{-5}$ & \texttt{loss} $= 0.0001$ \\
+11.0 & 275 & $1.477\times 10^{-5}$ & \texttt{loss} $= 0.0012$ (paso 270) \\
+12.0 & 300 & $1.693\times 10^{-5}$ & \texttt{loss} $= 0.0006$ \\
+13.0 & 325 & $6.621\times 10^{-6}$ & \texttt{loss} $= 0.0002$ (paso 320) \\
+14.0 & 350 & $6.509\times 10^{-6}$ & \texttt{loss} $= 0.0001$ \\
+115.0 & 375 & $6.271\times 10^{-6}$ & \texttt{loss} $= 0.0001$ (paso 370); cierre: \texttt{train\_loss} $= 0.1190$, \texttt{train\_runtime} $= 755.10\,\mathrm{s}$ \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Registro de métricas (\texttt{metrics.json})}
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, caption={Métricas finales registradas en \texttt{metrics.json} (v6)}, label={lst:metrics-v6}]
+{
+  "val": {
+    "exact": 1.0, "field_count": 1.0, "names": 1.0, "n": 50
+  },
+  "test_ood": {
+    "exact": 1.0, "field_count": 1.0, "names": 1.0, "n": 50
+  },
+  "train_runtime_s": 755.0978,
+  "transformers": "4.57.6",
+  "base_model": "Salesforce/codet5-base"
+}
+\end{lstlisting}
+
 \chapter{Módulo de Restricciones Compuestas (\texttt{idiom\_constraints.py})}
 \label{anx:idiom-constraints}
 

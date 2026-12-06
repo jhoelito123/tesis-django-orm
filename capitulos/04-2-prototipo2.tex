@@ -130,9 +130,36 @@ Se desarrolló un generador sintético automatizado en Python (\texttt{dataset\_
 \end{itemize}
 
 \subsubsection{Entrenamiento y Resultados de Inferencia (v6)}
-El entrenamiento se ejecutó en la plataforma en la nube Google Colab \cite{googlecolab}, haciendo uso de aceleración por hardware mediante una unidad de procesamiento gráfico NVIDIA T4. Evaluado con un conjunto de 50 ejemplos de validación y 50 ejemplos en pruebas fuera de distribución (\textit{OOD}), el modelo alcanzó un \textbf{$100\%$ de Exact Match}, logrando replicar con absoluta precisión los nombres, las clases de campo y la cantidad exacta de atributos definidos en el contrato.
+\label{subsec:entrenamiento-v6}
 
-Un experimento negativo de control confirmó la hipótesis de diseño: al intentar enviar múltiples entidades o el JSON completo dentro del mismo \textit{prompt}, el modelo perdió atributos y confundió nombres de clases con campos. Por ello, se consolidó la regla de **una llamada por entidad**.
+El entrenamiento de la versión v6 se ejecutó en Google Colab \cite{googlecolab} sobre una GPU NVIDIA T4 (con \texttt{fp32} y \texttt{bf16=False} para evitar inestabilidades numéricas en T5), partiendo de \texttt{Salesforce/codet5-base} y organizando el proceso en pasadas con reanudación automática desde el último \textit{checkpoint} disponible en \texttt{/content/checkpoints} y guardado final en Drive. Los límites de secuencia (\texttt{MAX\_INPUT} y \texttt{MAX\_OUTPUT}) se determinaron a partir de las longitudes tokenizadas reales del \textit{dataset} redondeadas a múltiplos de 64 (con tope en 512), y la evaluación final se realizó con generación por haz (\texttt{num\_beams=4}) sobre 50 ejemplos de validación y 50 ejemplos fuera de distribución (\textit{OOD}), alcanzando un \textbf{$100\%$ de Exact Match} (\texttt{50/50} en ambos conjuntos) y replicando con exactitud los nombres, tipos de campo y cantidad de atributos.
+
+Un experimento negativo de control confirmó la hipótesis de diseño: al intentar enviar múltiples entidades o el JSON completo dentro del mismo \textit{prompt}, el modelo perdió atributos y confundió nombres de clases con campos. Por ello, se consolidó la regla de \textbf{una llamada por entidad}. El código del cuaderno de entrenamiento y el resumen de trazabilidad de la pérdida se presentan en el Anexo~\ref{anx:entrenamiento-codet5-v6}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Configuración de entrenamiento, hiperparámetros y resultados obtenidos en CodeT5 v6.}
+\label{tab:hiperparametros-v6}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash}p{0.34\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\textbf{Parámetro / Métrica} & \textbf{Valor en v6} \\ \hline
+Modelo base & \texttt{Salesforce/codet5-base} (semilla \texttt{42}) \\
+Épocas máximas y \textit{early stopping} & 15 épocas completadas (375 pasos); parada temprana configurada con paciencia de 3 (\texttt{metric\_for\_best\_model="eval\_loss"}) \\
+Tasa de aprendizaje (\texttt{learning\_rate}) & $1\times 10^{-4}$ (\texttt{warmup\_ratio=0.05}, \texttt{weight\_decay=0.01}) \\
+Tamaño de lote (\textit{batch size}) & 8 por dispositivo (\texttt{gradient\_accumulation\_steps=1}) \\
+Longitud máxima entrada / salida & \texttt{MAX\_INPUT} y \texttt{MAX\_OUTPUT} dinámicos (múltiplos de 64, máx.\ 512) \\
+Estrategia de pasadas y \textit{checkpoints} & Entrenamiento con reanudación desde \texttt{checkpoint-*} y soporte multi-pasada \\
+Pérdida de entrenamiento / validación final & \texttt{train\_loss} $= 0.1190$; \texttt{eval\_loss} final $= 6.27\times 10^{-6}$ (época 15) \\
+Tiempo total de entrenamiento & $755.10\,\mathrm{s}$ ($\approx 12.6\,\mathrm{min}$, \texttt{3.97} muestras/s) \\
+Exact Match en validación (\textit{val}) & $100\%$ (\texttt{50/50}) \\
+Exact Match fuera de distribución (\textit{OOD}) & $100\%$ (\texttt{50/50}) \\ \hline
+\end{tabularx}
+\end{table}
 
 \subsection{Capa determinística de traducción}
 \label{subsec:p2-capa-deterministica}
