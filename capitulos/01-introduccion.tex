@@ -20,22 +20,24 @@ La inexistencia de un algoritmo que permita la conversión a Django conlleva la 
 Esta duplicidad de trabajo Esta duplicidad de trabajo incrementa los tiempos de desarrollo y vuelve menos ágil la codificación\\
 Existen riesgos de errores de mapeo en relaciones complejas, como las basadas en Idioms, que llevan a una mayor probabilidad de errores en las bases de datos.\\
 La falta de éste módulo es un desaprovechamiento del potencial de la herramienta que, al ser capaz de soportar más lenguajes, se vuelve una barrera técnica que no ofrece soluciones para los desarrolladores de Django en general.
+
 \section{Objetivos}
 \label{sec:objetivos}
 
 \subsection{Objetivo General}
 \label{subsec:objetivo-general}
 
-Desarrollar un Módulo de Traducción para el ORM de Django, a través de un mediador basado en gramática de Idioms, a fin de automatizar la generación de la Capa de Persistencia en el ecosistema Python
+Desarrollar un módulo generador de código Django ORM que traduzca diagramas entidad-relación expresados con la gramática de Idioms, mediante una arquitectura híbrida de reglas deterministas y un modelo CodeT5 ajustado, verificando que el código generado migre sin errores en PostgreSQL.
+
 \subsection{Objetivos Específicos}
 \label{subsec:objetivos-especificos}
 
 \begin{enumerate}
     \item Analizar la Gramática de Idioms y el Árbol de Análisis Sintáctico del sistema existente para comprender la estructura de datos que representa los modelos Entidad-Relación.
-    \item Diseñar el Algoritmo de Conversión que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis específica del ORM de Django.
-    \item Implementar el Módulo de Generación de Código para crear las clases Python en el formato \texttt{models.py} de Django, incluyendo la correcta definición de campos y restricciones (on\_delete).
-    \item Implementar las Reglas de Validación y Restricción para que el módulo de traducción maneje correctamente las cardinalidades de las relaciones y las propiedades de los campos de Django (ej., \texttt{unique=True, null=True}).
-    \item Realizar Pruebas Unitarias y de Integración para validar la coherencia y funcionalidad del código generado por el módulo de traducción de Django.
+    \item Diseñar el mecanismo de conversión híbrido que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis del ORM de Django, combinando reglas deterministas y generación basada en CodeT5.
+    \item Implementar el módulo generador de código para producir las definiciones en \texttt{models.py} de Django, incluyendo campos, restricciones como \texttt{on\_delete} y el soporte de claves y relaciones compuestas.
+    \item Implementar las reglas de validación y restricción para que el generador maneje adecuadamente las cardinalidades de las relaciones y las propiedades de los campos de Django (por ejemplo, \texttt{unique=True} y \texttt{null=True}).
+    \item Realizar pruebas unitarias y de integración, incluyendo la migración del código generado en PostgreSQL, para validar su coherencia y funcionalidad.
 \end{enumerate}
 
 \section{Área de conocimiento}
