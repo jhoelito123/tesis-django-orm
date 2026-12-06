@@ -151,7 +151,7 @@ export async function generateDjangoFiles(
       baseUrl: options.baseUrl ?? generatorUrl(),
       timeoutMs: options.timeoutMs ?? generatorTimeoutMs(),
     },
-    { signal: options.signal, fallbackToTable: options.fallbackToTrue },
+    { signal: options.signal, fallbackToTable: options.fallbackToTable },
   );
 }
 

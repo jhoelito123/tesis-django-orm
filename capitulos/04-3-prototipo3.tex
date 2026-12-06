@@ -33,8 +33,30 @@ La interacción del usuario con el sistema de generación sigue un pipeline estr
 \subsection{Manejo de errores y consideraciones futuras}
 \label{subsec:p3-manejo-errores}
 
-El flujo contempla un robusto tratamiento de errores tanto en la interpretación sintáctica como en la comunicación de red, reportando las incidencias directamente a la interfaz de usuario para su depuración. Como mejora futura derivada de la fase de pruebas, se propone integrar de forma nativa la consulta al endpoint de salud del modelo (\texttt{/health}) para deshabilitar temporalmente el botón de generación o mostrar un indicador visual de carga mientras CodeT5 se encuentra inicializando, evitando que el usuario interprete una indisponibilidad temporal como un fallo definitivo del sistema.
+El cliente HTTP del generador implementa una tipificación explícita de fallos mediante la clase \texttt{DjangoGenerationError} y el mapeo de respuestas en \texttt{mapError}, clasificando las incidencias por categoría (\texttt{GeneratorErrorKind}), etapa del \textit{pipeline} (\texttt{contract}, \texttt{keys}, \texttt{plans} o \texttt{fields}) y mensajes detallados para su presentación en la interfaz de usuario. Asimismo, se corrigió la opción de respaldo en la llamada de generación (\texttt{fallbackToTable: options.fallbackToTable}) para permitir el reintento automático mediante la tabla de tipos cuando el modelo CodeT5 no se encuentra disponible. La Tabla~\ref{tab:escenarios-error-434} resume los escenarios contemplados y verificados en el cliente.
 
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Escenarios de error tipificados y verificados en el cliente HTTP del generador.}
+\label{tab:escenarios-error-434}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash}p{0.23\textwidth}
+  >{\raggedright\arraybackslash}p{0.23\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\textbf{Escenario} & \textbf{Código / Tipo} & \textbf{Comportamiento implementado} \\ \hline
+Diagrama vacío o inválido & HTTP \texttt{422} (\texttt{invalid\_diagram}) & Se captura el detalle y la etapa del error cuando el modelo no cumple el contrato o carece de entidades/claves válidas. \\
+Servicio caído o sin red & Error de conexión / \textit{timeout} (\texttt{network}, \texttt{timeout}) & Se aborta al superar \texttt{timeoutMs} o ante fallo de red, informando la imposibilidad de conectar con el servicio. \\
+Modelo no disponible & HTTP \texttt{503} (\texttt{model\_unavailable}) & Informa el estado del modelo (\texttt{modelState}); si \texttt{fallbackToTable} está activo, reintenta con \texttt{attributes='table'} y añade una advertencia. \\
+Carga demasiado grande & HTTP \texttt{413} (\texttt{too\_large}) & Rechaza solicitudes que exceden el tamaño o cantidad de entidades permitidas (\texttt{body\_too\_large} / \texttt{too\_many\_entities}). \\
+Petición o respuesta inválida & HTTP \texttt{400} / \texttt{5xx} (\texttt{bad\_request}, \texttt{server}, \texttt{invalid\_response}) & Reporta errores de formato de solicitud, fallos internos del servidor o respuestas JSON no conformes al esquema esperado. \\ \hline
+\end{tabularx}
+\end{table}
+
+Como mejora futura en la capa de interfaz, dado que el cliente ya dispone de la función \texttt{fetchGeneratorHealth} para consultar el \textit{endpoint} \texttt{GET /health} (distinguiendo los estados \texttt{loading}, \texttt{ready}, \texttt{failed} y \texttt{disabled}), se plantea vincular directamente dicha consulta al botón de generación para deshabilitarlo temporalmente o mostrar un indicador de carga mientras CodeT5 completa su inicialización.
 \section{Validación en un Entorno Real: Caso de Estudio del Sistema de Admisiones}
 \label{sec:caso-estudio-real}
 
