@@ -323,6 +323,9 @@ class Transicion_estado_admision(SequentialIdMixin, models.Model):
     activo = models.BooleanField(default=False)
 \end{lstlisting}
 
+\paragraph{Observaciones sobre el código generado en el Listado~\ref{anx:codigo-caso-estudio}}
+El fragmento generado refleja el comportamiento literal de las reglas actuales del prototipo sobre el modelo de entrada sin modificar el diagrama original. En particular, \texttt{fecha\_anulacion} se genera sin \texttt{null=True} porque el esquema actual no captura nulabilidad por atributo; la referencia hacia \texttt{Estudiante} sigue la regla del patrón presente en el modelo de origen; los identificadores como \texttt{related\_name="classification2"} o \texttt{master\_detail0} corresponden a nombres generados automáticamente por el motor cuando no se especifica un rol semántico; y los campos de texto se emiten con longitud fija (\texttt{CharField(max\_length=255)}) al no propagarse longitudes de origen. Estas condiciones son coherentes con las limitaciones declaradas en el objetivo específico~4 y en la sección de alcance y limitaciones.
+
 \begingroup
 \def\_{\textunderscore\allowbreak}
 
