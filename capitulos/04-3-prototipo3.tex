@@ -390,9 +390,12 @@ Para continuar con la validación en el entorno de pruebas sobre PostgreSQL (con
 Tras estos ajustes, la migración se aplicó sin errores. En consecuencia, el generador produce un archivo \texttt{models.py} válido, pero la migración inicial generada por Django puede requerir ajuste manual cuando una clave primaria compuesta involucra una clave foránea y otro modelo la referencia. Esta condición queda registrada como limitación del trabajo; no se evaluaron diseños alternativos como añadir una columna entera en la clave combinada con \texttt{ForeignObject}.
 
 \subsection{Verificación Final de Integridad y Esquema en Base de Datos}
-Tras aplicar los ajustes puntuales descritos en la migración inicial, se completó la actualización del esquema sobre PostgreSQL.
+\label{subsec:verificacion-integridad-bd}
 
-Finalmente, la inspección del esquema resultante en la base de datos permitió verificar que las estructuras de tablas, claves primarias compuestas, claves foráneas y restricciones soportadas por el generador se aplicaron en PostgreSQL conforme al diseño esperado dentro del alcance definido para el prototipo.
+Tras aplicar los ajustes puntuales descritos en la migración inicial, se completó la actualización del esquema sobre \texttt{PostgreSQL}.
+
+La inspección del esquema resultante en la base de datos permitió verificar que las estructuras de tablas, claves primarias compuestas, claves foráneas y restricciones soportadas por el generador se aplicaron en \texttt{PostgreSQL} conforme al diseño esperado dentro del alcance definido para el prototipo.
+
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
@@ -400,7 +403,7 @@ Finalmente, la inspección del esquema resultante en la base de datos permitió 
     \label{fig:esquema-bd-resultado}
 \end{figure}
 
-Esta validación integral corrobora la efectividad de la arquitectura híbrida desarrollada, garantizando una traducción automatizada, robusta y lista para producción a partir del modelado basado en \textit{Idioms}.
+Esta validación muestra que el generador produjo un esquema equivalente al del modelo de origen para este caso de estudio, tras ajustar el orden de las operaciones de migración, sin que ello implique despliegue en producción ni cobertura de escenarios fuera del alcance del prototipo.
 
 \newpage
 \section{Validación Complementaria: Subsistema de Estructura Institucional}
