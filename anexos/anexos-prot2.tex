@@ -552,3 +552,5 @@ class SequentialIdMixin:
             kwargs["force_insert"] = True
             return super().save(**kwargs)
 \end{lstlisting}
+
+El cálculo del valor máximo mediante \texttt{Max(name)} se realiza sobre toda la tabla (contador global). Filtrar el cálculo por las columnas propagadas de la entidad padre permitiría obtener numeración por padre, pero no se implementó: se mantuvo el contador global y se documentó este límite en la Subsección~\ref{subsec:sequential-id-mixin}.

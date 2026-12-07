@@ -287,7 +287,38 @@ FOREIGN KEY (a, b) REFERENCES tabla_padre (a, b) DEFERRABLE INITIALLY DEFERRED
 \end{verbatim}
 
 \subsubsection{Generación de Secuencias para PK Compuestas (\texttt{SequentialIdMixin})}
-Dado que un campo \texttt{AutoField} no puede formar parte de una \texttt{CompositePrimaryKey} en Django, se desarrolló el mixin \texttt{SequentialIdMixin} (Anexo~\ref{anx:idiom-sequences}). Este componente intercepta el método \texttt{save()} del modelo, aplica un bloqueo de tabla concurrente (\texttt{LOCK TABLE ... IN EXCLUSIVE MODE}) y asigna de manera segura el identificador consecutivo dentro de la transacción, garantizando el cumplimiento del principio ACID bajo concurrencia.
+\label{subsec:sequential-id-mixin}
+
+Dado que un campo \texttt{AutoField} no puede formar parte de una \texttt{CompositePrimaryKey} en \texttt{Django}, se desarrolló el \textit{mixin} \texttt{SequentialIdMixin} (Anexo~\ref{anx:idiom-sequences}). El \textit{mixin} asigna identificadores consecutivos sin colisiones bajo inserciones concurrentes realizadas mediante el \texttt{ORM} en \texttt{PostgreSQL}. Para ello abre una transacción (\texttt{transaction.atomic}), aplica \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} sobre la tabla y calcula el valor máximo de la columna indicada más uno (\texttt{MAX(columna) + 1}). Si el campo ya posee un valor asignado, el método \texttt{save()} delega directamente la operación sin modificarlo. Las propiedades transaccionales (\texttt{ACID}) las proporciona el sistema gestor de base de datos; el \textit{mixin} únicamente coordina la transacción y el bloqueo explícito para evitar que dos escrituras concurrentes calculen el mismo identificador.
+
+El mecanismo presenta cuatro límites operativos verificados en las pruebas:
+\begin{enumerate}
+    \item \textbf{Serialización de escrituras y costo bajo concurrencia:} \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} serializa las escrituras sobre la tabla completa, por lo que el tiempo total crece con el número de hilos concurrentes (Tabla~\ref{tab:costo-sequential-id}).
+    \item \textbf{Contador global a la tabla:} El cálculo de \texttt{MAX(columna) + 1} se ejecuta sobre toda la tabla y no por entidad padre; al alternar dos padres (\texttt{padre0}, \texttt{padre1}, \texttt{padre0}) se obtuvieron identificadores \texttt{[1, 2, 3]}, de modo que los identificadores asociados a un mismo padre pueden no ser consecutivos entre sí.
+    \item \textbf{Exclusión de vías externas a \texttt{save()}:} Operaciones como \texttt{bulk\_create()}, sentencias \texttt{SQL} directas o cargas externas no pasan por \texttt{save()}; en prueba con \texttt{bulk\_create()} sin identificador asignado, la inserción produjo \texttt{IntegrityError} por restricción de clave primaria compuesta no nula.
+    \item \textbf{Dependencia de \texttt{PostgreSQL}:} La sentencia \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} corresponde a la sintaxis y semántica de bloqueo de \texttt{PostgreSQL}.
+\end{enumerate}
+
+Como alternativa cuando la numeración consecutiva por tabla no constituye un requisito, el generador contempla la estrategia \textit{surrogate} (campo \texttt{AutoField} y restricción de unicidad), que prescinde del bloqueo explícito de tabla.
+
+En la Tabla~\ref{tab:costo-sequential-id} se registran los tiempos y rendimientos medidos mediante \texttt{python bench\_sequential\_id.py --inserts 200 --repeticiones 3} en un equipo con procesador \texttt{Intel Core i5-6400} (4 núcleos y 4 hilos, \texttt{2,70\,GHz}), \texttt{8,0\,GB} de memoria \texttt{RAM} (\texttt{2133\,MHz}), unidad \texttt{HDD} y \texttt{PostgreSQL 16.2}. Con 1 hilo (200 inserciones), el \textit{mixin} registró \texttt{0,66\,s} (\texttt{302\,ins/s}) frente a \texttt{0,37\,s} (\texttt{534\,ins/s}) de la variante \textit{surrogate} (razón de tiempo de \texttt{1,76}); con 4 hilos (800 inserciones) registró \texttt{1,81\,s} (\texttt{441\,ins/s}) frente a \texttt{0,31\,s} (\texttt{2585\,ins/s}, razón \texttt{5,86}); y con 8 hilos (1600 inserciones) registró \texttt{3,35\,s} (\texttt{478\,ins/s}) frente a \texttt{0,59\,s} (\texttt{2703\,ins/s}, razón \texttt{5,65}). En la verificación de concurrencia con 8 hilos y 25 inserciones por hilo (200 registros), los identificadores resultaron únicos y consecutivos del \texttt{1} al \texttt{200}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Comparación de tiempo y rendimiento entre \texttt{SequentialIdMixin} y estrategia \textit{surrogate}.}
+\label{tab:costo-sequential-id}
+\begin{tabular}{ccccccc}
+\hline
+\textbf{Hilos} & \textbf{Inserciones} & \textbf{Mixin (s)} & \textbf{Mixin (ins/s)} & \textbf{Surrogate (s)} & \textbf{Surrogate (ins/s)} & \textbf{Razón mixin/surrogate} \\
+\hline
+1 & 200  & 0,66 & 302 & 0,37 & 534  & 1,76 \\
+4 & 800  & 1,81 & 441 & 0,31 & 2585 & 5,86 \\
+8 & 1600 & 3,35 & 478 & 0,59 & 2703 & 5,65 \\
+\hline
+\end{tabular}
+\end{table}
+\noindent\footnotesize{Mediana de 3 repeticiones; una conexión por hilo; hilos 1, 4 y 8.}
 
 \subsection{Verificación y pruebas del prototipo}
 \label{subsec:p2-verificacion}
