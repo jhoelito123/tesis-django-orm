@@ -13,13 +13,42 @@ En respuesta a esta problemática, se desarrolló previamente como proyecto base
 Si bien esta arquitectura resuelve el modelado visual y la interpretación conceptual —contando además con generación de código para ecosistemas como Prisma—, carece de un módulo de traducción dirigido específicamente a la capa de persistencia de Django ORM, pese a ser uno de los \textit{frameworks} web más utilizados en Python.
 
 Esta carencia obliga a los desarrolladores que trabajan con Python y Django a reescribir o adaptar manualmente el código de sus modelos a partir de los diagramas conceptuales, duplicando el esfuerzo, incrementando la probabilidad de errores humanos y retrasando los tiempos de entrega. En consecuencia, este proyecto aprovecha y extiende la herramienta base mediante el diseño e implementación de un módulo traductor híbrido capaz de generar automáticamente código válido para Django ORM.
+
 \section{Definición del Problema}
 \label{sec:planteamiento-problema}
-Morosidad en la traducción de diagramas Entidad-Relación a código ORM de Django
-La inexistencia de un algoritmo que permita la conversión a Django conlleva la dependencia de métodos de diseño manual, como reescribir el código para traducir el modelo.\\
-Esta duplicidad de trabajo Esta duplicidad de trabajo incrementa los tiempos de desarrollo y vuelve menos ágil la codificación\\
-Existen riesgos de errores de mapeo en relaciones complejas, como las basadas en Idioms, que llevan a una mayor probabilidad de errores en las bases de datos.\\
-La falta de éste módulo es un desaprovechamiento del potencial de la herramienta que, al ser capaz de soportar más lenguajes, se vuelve una barrera técnica que no ofrece soluciones para los desarrolladores de Django en general.
+
+\subsection{Planteamiento del problema}
+\label{subsec:planteamiento-problema}
+
+El diagramador Entidad-Relación del sistema existente permitía exportar modelos conceptuales hacia esquemas de \texttt{Prisma}, pero carecía de una salida hacia el mapeador objeto-relacional (\texttt{ORM}) de \texttt{Django}. Al no existir una vía directa de generación desde el diagramador hacia \texttt{Django}, el desarrollador debía transcribir manualmente cada entidad, atributo y relación en el archivo \texttt{models.py} después de concluir el diseño conceptual.
+
+Esta transcripción manual implicaba reescribir estructuras que ya estaban definidas en el diagrama y presentaba complejidad técnica en las relaciones identificantes y en las claves compuestas por cuatro causas principales:
+\begin{enumerate}
+    \item \textbf{Claves primarias y foráneas compuestas:} Los patrones relacionales de maestro-detalle (\textit{master-detail}), composición y reflexiva histórica requieren claves primarias compuestas; aunque \texttt{Django 6.1.3} incorpora soporte para \texttt{CompositePrimaryKey}, el manejo de restricciones referenciales compuestas y su correspondencia con las claves propagadas exige declarar estructuras adicionales (implementadas en el proyecto mediante \texttt{CompositeForeignKeyConstraint}).
+    \item \textbf{Orden de dependencia en la propagación de claves:} La especificación textual de \textit{Idioms} no explicita la secuencia en la que deben resolverse las entidades padre antes de propagar sus claves hacia las entidades dependientes.
+    \item \textbf{Numeración secuencial de entidades dependientes:} La generación de identificadores secuenciales dependientes de una entidad maestra requiere mecanismos específicos de control (resueltos mediante \texttt{SequentialIdMixin}) que no forman parte de una definición estándar de campos.
+    \item \textbf{Configuración de integridad referencial por patrón:} La selección de políticas de borrado (\texttt{on\_delete}, tales como \texttt{SET\_NULL} en clasificación y reflexiva o \texttt{CASCADE} en relaciones identificantes) y de nulabilidad depende de la semántica de cada \textit{idiom}.
+\end{enumerate}
+
+Como efecto observable, la codificación manual duplicaba el trabajo entre el diseño del diagrama y la implementación del modelo de datos, incrementaba el tiempo de desarrollo y exponía el código a errores de mapeo (omisión de restricciones compuestas, asignación incorrecta de \texttt{on\_delete} o desfase entre el diagrama y \texttt{models.py}).
+
+\subsection{Formulación del problema}
+\label{subsec:formulacion-problema}
+
+A partir de la problemática descrita, se planteó la siguiente pregunta general de investigación:
+
+\begin{quote}
+\textit{¿Cómo generar automáticamente modelos de \texttt{Django ORM} correctos, sintáctica y referencialmente, a partir de diagramas Entidad-Relación expresados con la gramática de \textit{Idioms}, incluidas las relaciones identificantes y las claves compuestas?}
+\end{quote}
+
+De esta pregunta general se derivaron las siguientes preguntas específicas, alineadas con los objetivos específicos del proyecto:
+\begin{enumerate}
+    \item ¿Qué reglas de la gramática de \textit{Idioms} y qué nodos del árbol de análisis sintáctico determinan la estructura del modelo semántico intermedio? (\textbf{OE1})
+    \item ¿Qué arquitectura híbrida permite mapear los elementos del árbol de análisis sintáctico hacia \texttt{Django ORM} combinando reglas deterministas y un modelo \texttt{CodeT5}? (\textbf{OE2})
+    \item ¿Qué exactitud obtiene \texttt{CodeT5} frente a una tabla de tipos en la generación de campos de atributos y definiciones base de \texttt{models.py}? (\textbf{OE3})
+    \item ¿Qué reglas de claves compuestas, políticas \texttt{on\_delete} y nulabilidad corresponden a cada uno de los seis patrones de \textit{Idioms} para preservar sus restricciones? (\textbf{OE4})
+    \item ¿En qué medida el código generado resulta sintácticamente válido y mantiene la integridad referencial al ejecutarse y migrarse sobre \texttt{PostgreSQL}? (\textbf{OE5})
+\end{enumerate}
 
 \section{Objetivos}
 \label{sec:objetivos}

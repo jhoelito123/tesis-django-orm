@@ -1,6 +1,43 @@
 \chapter{METODOLOGÍA Y CONTEXTO DE DESARROLLO}
 \label{chap:area-aplicacion}
 
+\section{Marco Metodológico de Investigación}
+\label{sec:marco-metodologico}
+
+Para respaldar la evaluación empírica de los prototipos desarrollados, se estableció el siguiente diseño metodológico:
+
+\begin{itemize}
+    \item \textbf{Tipo de investigación:} Aplicada (tecnológica), orientada a la construcción de un artefacto de software para la traducción de modelos conceptuales a código \texttt{Django ORM} y a su verificación mediante pruebas automatizadas.
+    \item \textbf{Enfoque:} Cuantitativo, basado en la medición de conteos y porcentajes de exactitud, aprobación de pruebas de ejecución y tiempos de respuesta sobre casos controlados.
+    \item \textbf{Diseño:} Experimental de comparación entre dos condiciones para la asignación de tipos de atributos (\texttt{CodeT5} ajustado frente a tabla determinista de tipos) sobre el mismo conjunto de prueba, complementado con verificación funcional y de integridad referencial sobre casos de prueba automatizados.
+    \item \textbf{Variable independiente:} Mecanismo de asignación de campos de atributos (\texttt{CodeT5} frente a tabla de tipos) y versión de arquitectura evaluada.
+    \item \textbf{Variables dependientes:} (1) Exactitud por coincidencia exacta (\textit{exact match}) en la asignación de campos; (2) validez sintáctica del código \texttt{Python} generado; (3) validez de migración (\texttt{makemigrations} y \texttt{migrate} en \texttt{PostgreSQL 16.2} y \texttt{Django 6.1.3}); (4) corrección de integridad referencial en base de datos; y (5) latencia de generación.
+    \item \textbf{Población y muestra:} La población comprende diagramas Entidad-Relación expresables mediante los seis patrones de \textit{Idioms}. La muestra estuvo conformada por los esquemas de prueba diseñados para cubrir cada patrón (incluyendo el caso de estudio principal, el esquema de inscripción y esquemas unitarios por \textit{idiom}) junto con la batería de pruebas automatizadas (\texttt{193} pruebas en \texttt{Python} y \texttt{20} pruebas del generador en cliente).
+    \item \textbf{Técnicas e instrumentos:} Pruebas unitarias y de integración ejecutadas con \texttt{pytest} (\texttt{128} pruebas unitarias de la capa determinista, \texttt{28} de integración con \texttt{PostgreSQL}, \texttt{30} del servicio y \texttt{7} comparativas de atributos) y \texttt{Vitest} (\texttt{20} pruebas en cliente), medición de cobertura de líneas y ramas en la capa determinista (\texttt{99\%}) y registro de tiempos de ejecución.
+    \item \textbf{Procedimiento de análisis:} Cálculo de porcentajes de coincidencia exacta y tasas de aprobación, comparación directa entre condiciones experimentales e inspección manual de los casos fallidos.
+    \item \textbf{Entorno técnico:} \texttt{Python 3.12.10}, \texttt{Django 6.1.3} y \texttt{PostgreSQL 16.2}.
+\end{itemize}
+
+La Tabla~\ref{tab:trazabilidad-metodologica} sintetiza la correspondencia entre los objetivos específicos, las actividades ejecutadas, los instrumentos empleados, los entregables obtenidos y los indicadores de verificación.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Matriz de trazabilidad entre objetivos específicos, actividades, instrumentos, entregables e indicadores.}
+\label{tab:trazabilidad-metodologica}
+\begin{tabular}{p{2.3cm}p{2.7cm}p{2.4cm}p{2.6cm}p{3.0cm}}
+\hline
+\textbf{Objetivo específico} & \textbf{Actividad} & \textbf{Técnica / Instrumento} & \textbf{Entregable} & \textbf{Indicador de logro} \\
+\hline
+\textbf{OE1:} Analizar la gramática de \textit{Idioms} y el árbol sintáctico & Revisión de \texttt{idioms.g4} y análisis de expresiones con los seis patrones & \texttt{ANTLR 4.13} (árbol de análisis sintáctico) & Gramática, árbol de análisis y tabla de correspondencia semántica & Los seis \textit{idioms} mapeados con regla, ejemplo y nodo en \texttt{semantic.json} \\
+\textbf{OE2:} Diseñar el mecanismo de conversión híbrido & Definición de etapas: validación, orden de claves, planes relacionales y ensamblado & Pseudocódigo y reglas de transformación por patrón & Arquitectura híbrida y tabla de reglas por \textit{idiom} & Reglas documentadas para los seis \textit{idioms} y criterios de \texttt{on\_delete} \\
+\textbf{OE3:} Implementar el generador de definiciones en \texttt{models.py} & Ajuste de \texttt{CodeT5}, generación de campos y comparación con tabla de tipos & Experimento comparativo de atributos (\texttt{pytest}) & Módulo generador de modelos y reporte comparativo & Exactitud por coincidencia exacta medida en ambas condiciones \\
+\textbf{OE4:} Implementar reglas de validación y restricciones compuestas & Codificación de reglas para claves primarias/foráneas compuestas y cardinalidades & Pruebas unitarias por patrón relacional (\texttt{pytest}) & Capa determinista de validación y restricciones & Cada patrón y regla cuenta con pruebas unitarias verificadas \\
+\textbf{OE5:} Realizar pruebas unitarias, de integración y migración & Diseño de casos por \textit{idiom} y ejecución de migraciones reales & \texttt{pytest} + \texttt{PostgreSQL 16.2} + \texttt{Vitest} & Informe de pruebas y reporte de cobertura & \texttt{193} pruebas en \texttt{Python} y \texttt{20} en cliente aprobadas; cobertura del \texttt{99\%} \\
+\hline
+\end{tabular}
+\end{table}
+
 \section{Metodología de Desarrollo - Basada en prototipos}
 \label{sec: metodologia}
 
