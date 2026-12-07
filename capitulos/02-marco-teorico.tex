@@ -215,6 +215,45 @@ En el \textit{listener}, \texttt{is\_a} no registra rol; \texttt{masterdetail} t
 \end{table}
 \shorthandon{"}
 
+\section{Trabajos relacionados}
+\label{sec:trabajos-relacionados}
+
+Los trabajos relacionados se agrupan en dos líneas: los que describen cómo se transforma un modelo entidad-relación en estructuras relacionales y objetuales, y las herramientas que generan código a partir de un modelo o de una base de datos existente. La revisión permite ubicar el aporte del presente proyecto respecto de ambas.
+
+\subsection{Del modelo entidad-relación al modelo relacional y al ORM}
+\label{subsec:er-relacional-orm}
+
+Chen \cite{chen1976entity} introdujo el modelo entidad-relación como vista unificada de los datos. Teorey, Yang y Fry \cite{teorey1986logical} definieron una metodología de diseño lógico en la que los requisitos se conceptualizan con un modelo entidad-relación extendido y se transforman en relaciones mediante un conjunto de transformaciones básicas, organizadas según el tipo de relación resultante: relaciones de entidad, de entidad extendida y de asociación. Este trabajo establece el paso del diseño conceptual al esquema relacional, pero describe una metodología de diseño y no una herramienta que produzca código para un \textit{framework} concreto.
+
+Al llegar a los lenguajes orientados a objetos, la correspondencia entre tablas y clases introduce un segundo nivel de diferencias. Ireland et al. \cite{ireland2009classification} propusieron un marco conceptual que distingue cuatro clases de desajuste de impedancia objeto-relacional y mostraron que cada una requiere una estrategia de mapeo distinta. Fowler \cite{fowler2002poeaa} recopiló patrones de mapeo entre clases y tablas, entre ellos los relativos a claves foráneas y a herencia, que son la base de los ORM actuales.
+
+En el caso de \texttt{Django ORM}, la documentación de la versión 6.1 \cite{django2026cpk} indica que \texttt{CompositePrimaryKey} permite declarar claves primarias compuestas, pero que \texttt{ForeignKey} no puede referenciar modelos con clave primaria compuesta; como alternativa propone \texttt{ForeignObject}. Esta limitación afecta a las relaciones identificantes (maestro-detalle, composición y reflexiva histórica), que propagan la clave del padre a la clave del hijo. En el presente proyecto se resolvió mediante una restricción de clave foránea compuesta propia (véase la sección \ref{sec:resultados-restriccion-compuesta}).
+
+\subsection{Herramientas que generan código desde un modelo}
+\label{subsec:herramientas-generacion}
+
+Las herramientas revisadas siguen dos direcciones. Las de ingeniería inversa parten de una base de datos existente y producen modelos de código: \texttt{inspectdb} de Django genera modelos mediante la introspección de una base de datos y su documentación lo describe como un atajo, no como una generación definitiva \cite{django2026inspectdb}; \texttt{sqlacodegen} lee la estructura de una base de datos y genera código de modelos de SQLAlchemy, detectando relaciones de tipo muchos-a-uno, uno-a-uno y muchos-a-muchos \cite{sqlacodegen}; y \texttt{prisma db pull} puebla el esquema de Prisma con un modelo de datos que refleja el esquema vigente de la base de datos \cite{prisma2026introspection}. Las herramientas de la segunda dirección parten de un modelo: SAP PowerDesigner genera modelos de datos físicos y orientados a objetos a partir de modelos conceptuales y lógicos \cite{sap2026powerdesigner}, y el lenguaje JDL de JHipster permite declarar entidades y relaciones en un archivo del que se generan las entidades de la aplicación \cite{jhipster2026jdl}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Herramientas que generan código o modelos a partir de un modelo o de una base de datos.}
+\label{tab:herramientas-generacion}
+\begin{tabular}{p{2.6cm}p{2.9cm}p{3.6cm}p{4.2cm}}
+\hline
+\textbf{Herramienta} & \textbf{Entrada} & \textbf{Salida} & \textbf{Observación documentada} \\
+\hline
+\texttt{inspectdb} (Django) & Base de datos existente & Modelos de Django & Se presenta como atajo, no como generación definitiva \\
+\texttt{sqlacodegen} & Base de datos existente & Modelos de SQLAlchemy & Detecta relaciones uno-a-uno, muchos-a-uno y muchos-a-muchos \\
+\texttt{prisma db pull} & Base de datos existente & Esquema de Prisma & Refleja el esquema vigente de la base de datos \\
+SAP PowerDesigner & Modelo conceptual, lógico o físico & Otros modelos de datos, modelo orientado a objetos y código & Las claves de referencia se transforman por defecto en asociaciones muchos-a-muchos; no se generan vínculos de herencia desde claves de referencia y tablas \\
+JDL (JHipster) & Archivo con entidades y relaciones & Entidades de la aplicación JHipster & Declara entidades y relaciones en un lenguaje específico de dominio \\
+\hline
+\end{tabular}
+\end{table}
+
+En la documentación consultada no se identificó una herramienta que genere modelos de \texttt{Django ORM} a partir de un diagrama entidad-relación expresado con los \textit{Idioms}. Tampoco se encontró una que resuelva a la vez las claves primarias compuestas, las restricciones de clave foránea compuesta y la numeración secuencial de las relaciones identificantes. El presente proyecto aborda esta combinación mediante la gramática de \textit{Idioms}, una capa determinista para las claves y las relaciones y un modelo CodeT5 limitado a la asignación de campos de atributos.
+
 \section{Plataforma de desarrollo}
 \label{subsec:plataforma-desarrollo}
 
