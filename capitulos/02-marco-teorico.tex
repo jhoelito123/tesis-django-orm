@@ -144,6 +144,77 @@ Este patrón permite expresar diferencias conceptuales entre tipos de entidades 
     \label{fig:erd-is-a}
 \end{figure}
 
+\subsection{Sintaxis Textual de los Patrones de \textit{Idioms}}
+\label{subsec:sintaxis-idioms}
+
+Los patrones de \textit{Idioms} formalizados en el trabajo base (véase la referencia completa en \cite{flores2008recomposicion}) se expresan textualmente mediante una gramática procesada con \texttt{ANTLR} (verificada con \texttt{ANTLR} 4.13 sobre \texttt{idioms.g4} y \texttt{IdiomsLexerG4.g4}). Cada patrón admite orientaciones directa e inversa con la misma semántica relacional:
+
+\begin{itemize}
+    \item \textbf{Clasificación (\texttt{clasification}):} Vincula una entidad clasificada con un clasificador en orientación directa o inversa, con rol opcional entre paréntesis.
+    \item \textbf{Maestro-detalle (\texttt{masterdetail}):} Relaciona una entidad maestra con una entidad detalle en orientación directa o inversa.
+    \item \textbf{Composición (\texttt{composition}):} Agrupa dos o más componentes hacia una entidad compuesta en orientación directa o inversa.
+    \item \textbf{\textit{Is-a} (\texttt{is\_a}):} Vincula un supertipo con un subtipo en orientación directa o inversa.
+    \item \textbf{Reflexiva (\texttt{reflexive}):} Conecta una entidad consigo misma en orientación directa o inversa.
+    \item \textbf{Reflexiva histórica (\texttt{historic\_reflexive}):} Relaciona una entidad reflexiva con una entidad de historia mediante dos roles en orientación directa o inversa.
+\end{itemize}
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, caption={Ejemplos de sintaxis textual de los seis patrones de Idioms.}, label={lst:ejemplos-idioms}, literate={<}{{\textless}}1 {>}{{\textgreater}}1]
+Pais("nacionalidad") --{ User;
+User --|{ Phone;
+[User("user"), Rol("rol")] --|{ User_Rol;
+User --| Estudiante;
+Categoria("padre") <--;
+Teacher("manager") ("supervisor") ==|{ Teacherpartnership;
+\end{lstlisting}
+
+\subsection{Análisis Sintáctico y Correspondencia con \texttt{Django ORM}}
+\label{subsec:analisis-gramatica-correspondencia}
+
+Para evidenciar el análisis de la gramática y el árbol sintáctico (\textbf{OE1}), se verificó la traducción de un modelo de entrada con entidades y los seis patrones de \textit{Idioms} mediante \texttt{ANTLR} 4.13, la construcción del modelo semántico y la capa determinista hacia \texttt{models.py} (confirmando en el entorno de ejecución del proyecto con \texttt{buildSemanticModel} que se obtiene la misma salida semántica).
+
+\paragraph{Ejemplo de entrada y árbol de análisis sintáctico}
+A continuación se muestra la estructura de reglas principales (\texttt{root}, \texttt{header}, \texttt{body}, \texttt{entitytype}, \texttt{idiom} y \texttt{entity}) y un extracto del árbol sintáctico en notación \texttt{LISP} generado por \texttt{ANTLR} para las relaciones del ejemplo:
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, breaklines=true, breakatwhitespace=false, columns=fullflexible, literate={<}{{\textless}}1 {>}{{\textgreater}}1]
+(root (header language Django)
+ (body
+  (entitytype entity User { (attr name : string) , (attr age : int) })
+  ...
+  (idiom (clasification (classifier (entity Pais ( "nacionalidad" ))) --{ (classified (entity User)))) ;
+  (idiom (masterdetail (master (entity User)) --|{ (detail (entity Phone)))) ;
+  (idiom (is_a (supertype (entity User)) --| (subtype (entity Estudiante)))) ;
+  (idiom (historic_reflexive (reflexive_type (entity Teacher ( "manager" ))) ( "supervisor" ) ==|{ (history (entity Teacherpartnership)))) ;
+  (idiom (composition [ (composer (entity User ( "user" ))) , (composer (entity Rol ( "rol" ))) ] --|{ (composed (entity User_Rol)))) ;
+  (idiom (reflexive (entity Categoria ( "padre" )) <--)) ;))
+\end{lstlisting}
+
+\paragraph{Correspondencia entre gramática, modelo semántico y \texttt{Django ORM}}
+En el \textit{listener}, \texttt{is\_a} no registra rol; \texttt{masterdetail} toma el rol solo del detalle; \texttt{classification} toma el rol del clasificador o, si falta, del clasificado; y \texttt{historic\_reflexive} extrae ambos roles de sus posiciones sintácticas (rechazando el JSON si no hay exactamente dos roles).
+
+\shorthandoff{"}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Correspondencia entre reglas \texttt{ANTLR}, métodos del \textit{listener}, elementos en \texttt{semantic.json} y construcciones en \texttt{Django ORM}.}
+\label{tab:correspondencia-antl-django}
+\begin{tabular}{p{2.3cm}p{2.7cm}p{3.4cm}p{4.6cm}}
+\hline
+\textbf{Regla \texttt{ANTLR}} & \textbf{Método del \textit{listener}} & \textbf{Elemento en \texttt{semantic.json}} & \textbf{Construcción \texttt{Django} generada} \\
+\hline
+\texttt{entitytype} & \texttt{enterEntitytype} & \texttt{entities[]} con \texttt{name} & \texttt{class X(models.Model)} \\
+\texttt{identifier} & \texttt{enterIdentifier} & \texttt{entity.identifier} (\texttt{name}, \texttt{type}) & Clave primaria o secuencia (según estrategia) \\
+\texttt{attr} & \texttt{enterAttr} & \texttt{entity.attributes[]} (\texttt{name}, \texttt{type}) & Campo de modelo (según generación o tabla) \\
+\texttt{clasification} & \texttt{enterClasification} & \texttt{\{type: "classification", from, to, role\}} (opcional) & \texttt{ForeignKey(on\_delete=SET\_NULL, null=True)} en el clasificado \\
+\texttt{masterdetail} & \texttt{enterMasterdetail} & \texttt{\{type: "master-detail", from, to\}} & \texttt{ForeignKey(CASCADE)} + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} en el detalle \\
+\texttt{composition} & \texttt{enterComposition} & Una relación \texttt{composition} por componente & Una \texttt{ForeignKey(CASCADE)} por componente en \texttt{CompositePrimaryKey} \\
+\texttt{is\_a} & \texttt{enterIs\_a} & \texttt{\{type: "is-a", from, to\}} & \texttt{OneToOneField(primary\_key=True, CASCADE)} en el subtipo \\
+\texttt{reflexive} & \texttt{enterReflexive} & \texttt{\{type: "reflexive", from=to, role\}} (opcional) & \texttt{ForeignKey("self", SET\_NULL, null=True)} \\
+\texttt{historic\_reflexive} & \texttt{enterHistoric\_reflexive} & \texttt{\{type: "historic-reflexive", from, to, roles:[r1,r2]\}} & Dos \texttt{ForeignKey(CASCADE)} a la entidad + \texttt{CompositePrimaryKey} en la historia \\
+\hline
+\end{tabular}
+\end{table}
+\shorthandon{"}
+
 \section{Plataforma de desarrollo}
 \label{subsec:plataforma-desarrollo}
 
