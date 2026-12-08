@@ -15,9 +15,43 @@ Para mitigar estas deficiencias en entornos de desarrollo modernos, se emplean n
 \subsection{La Brecha de Impedancia y el Mapeo Objeto-Relacional (ORM)}
 \label{subsec:brecha-impedancia}
 
-Un desafío fundamental en la ingeniería de software es la denominada \textit{brecha de impedancia objeto-relacional} (\textit{Object-Relational Impedance Mismatch}), la cual surge de las diferencias estructurales y paradigmáticas entre los sistemas de gestión de bases de datos relacionales (basados en tablas, tuplas y relaciones matemáticas) y los lenguajes de programación orientados a objetos (basados en clases, herencia y referencias en memoria).
+Un desafío fundamental en la ingeniería de software es la denominada \textit{brecha de impedancia objeto-relacional} \cite{ireland2009classification} (\textit{Object-Relational Impedance Mismatch}), la cual surge de las diferencias estructurales y paradigmáticas entre los sistemas de gestión de bases de datos relacionales (basados en tablas, tuplas y relaciones matemáticas) y los lenguajes de programación orientados a objetos (basados en clases, herencia y referencias en memoria).
 
 Para resolver esta discrepancia sin recurrir masivamente a consultas SQL escritas a mano, se utilizan las herramientas de Mapeo Objeto-Relacional (\textit{ORM}). En el ecosistema de Python, \textit{Django ORM} actúa como una capa de abstracción que traduce las clases declaradas en código fuente hacia esquemas relacionales ejecutables en SGBD como PostgreSQL. No obstante, la construcción manual de estos modelos orientados a objetos a partir de diagramas conceptuales complejos es una tarea propensa a errores humanos y desalineaciones arquitectónicas, lo que motiva la necesidad de automatizar este proceso mediante gramáticas formales.
+
+\subsection{Transformación del modelo entidad-relación al modelo relacional}
+\label{subsec:er-a-relacional}
+
+El diseño lógico de una base de datos relacional parte de la conversión del esquema conceptual en relaciones. Elmasri y Navathe \cite{elmasri2016fundamentals} dedican un capítulo al mapeo de los modelos ER y ER extendido al modelo relacional, que establece, entre otras, la regla según la cual una entidad débil se representa con una relación cuya clave primaria combina la clave de la entidad de la que depende y su propio identificador parcial. Esta regla es la que subyace a las relaciones identificantes que el proyecto traduce a claves primarias compuestas (maestro-detalle, composición y reflexiva histórica).
+
+\subsection{Ingeniería dirigida por modelos y generación de código}
+\label{subsec:mde}
+
+La ingeniería dirigida por modelos (\textit{Model-Driven Engineering}, MDE) propone elevar el nivel de abstracción del desarrollo mediante modelos que se transforman en código. Schmidt \cite{schmidt2006mde} la presenta como una vía para atender la dificultad de los lenguajes de tercera generación para aliviar la complejidad de las plataformas y expresar conceptos del dominio. En este contexto, un diagrama entidad-relación expresado con la gramática de \textit{Idioms} es un modelo de entrada y los archivos de \texttt{Django ORM} son el código generado, de modo que el presente proyecto se ubica en esta línea.
+
+\section{Procesadores de lenguajes y análisis sintáctico}
+\label{sec:procesadores-lenguajes}
+
+Un procesador de lenguajes se organiza en fases. Aho et al. \cite{aho2007compilers} describen la estructura de un compilador a partir del análisis léxico, el análisis sintáctico y el análisis semántico. El análisis léxico agrupa los caracteres de la entrada en \textit{tokens}; el análisis sintáctico comprueba que la secuencia de \textit{tokens} cumple las reglas de la gramática y produce una estructura jerárquica; y el análisis semántico comprueba condiciones que la gramática no expresa, como la coherencia entre las partes del programa.
+
+Debe distinguirse el árbol de análisis (\textit{parse tree}) del árbol de sintaxis abstracta (\textit{abstract syntax tree}, AST). El primero refleja de forma directa la derivación de la entrada según las reglas de la gramática, incluidos los símbolos auxiliares; el segundo conserva solo la estructura relevante para el procesamiento posterior \cite{aho2007compilers}. En el presente proyecto, \texttt{ANTLR} \cite{parr2013definitive} genera el analizador léxico y sintáctico a partir de \texttt{idioms.g4} y produce el árbol de análisis; el \textit{listener} \texttt{CodeT5InputBuilder} recorre ese árbol y construye \texttt{semantic.json}, que no es un AST, sino una representación semántica intermedia. La validación sintáctica corresponde al analizador; la validación semántica se realiza después en \texttt{contract.py}. El uso de una gramática propia para un dominio específico es una práctica descrita como lenguaje específico de dominio (DSL) \cite{fowler2002poeaa}.
+
+\section{Modelos Transformer para código}
+\label{sec:transformers-codigo}
+
+La arquitectura Transformer fue propuesta por Vaswani et al. \cite{vaswani2017attention} como una red basada solo en mecanismos de atención, sin recurrencia ni convolución, evaluada en tareas de traducción automática. T5 \cite{raffel2020t5} plantea los problemas de procesamiento de lenguaje natural como tareas texto a texto con un único modelo codificador-decodificador. CodeT5 \cite{wang2021codet5} adapta ese enfoque al código: incorpora un objetivo de preentrenamiento que reconoce los identificadores definidos por el programador y una tarea de generación dual entre lenguaje natural y código. La biblioteca \texttt{transformers} \cite{wolf2020transformers} ofrece una interfaz común para cargar y ajustar estos modelos, y es la empleada en el proyecto.
+
+\section{Métricas de evaluación}
+\label{sec:metricas-evaluacion}
+
+La coincidencia exacta (\textit{exact match}) mide la proporción de salidas idénticas a la referencia. BLEU \cite{papineni2002bleu} es una métrica de traslape de \textit{n}-gramas creada para traducción automática. CodeBLEU \cite{ren2020codebleu} la extiende para código, combinando BLEU con la coincidencia de árboles de sintaxis abstracta y de flujo de datos, porque la exactitud perfecta es demasiado estricta y BLEU no considera las características sintácticas del código. En el presente proyecto se empleó la exactitud por coincidencia exacta, porque cada atributo tiene una única línea de campo esperada. Los intervalos de confianza de la exactitud se calcularon con el método de Wilson \cite{wilson1927} (véase la sección \ref{subsec:evaluacion-codet5-vs-tabla}).
+
+\section{Django ORM}
+\label{sec:django-orm}
+
+En Django, cada modelo es una clase de Python que hereda de \texttt{django.db.models.Model} y cada atributo del modelo representa un campo de la base de datos \cite{django2026models}. Las relaciones se declaran con \texttt{ForeignKey}, que exige el argumento \texttt{on\_delete} (por ejemplo, \texttt{CASCADE} o \texttt{SET\_NULL}) para definir el comportamiento ante el borrado del registro referenciado. La creación de las tablas se realiza mediante migraciones, con los comandos \texttt{makemigrations} y \texttt{migrate} \cite{django2026models}.
+
+La versión 6.1 incorpora \texttt{CompositePrimaryKey}, que permite declarar una clave primaria formada por varios campos \cite{django2026cpk}. Su documentación establece dos límites relevantes para este proyecto: \texttt{ForeignKey} no puede referenciar modelos con clave primaria compuesta (se propone \texttt{ForeignObject} como alternativa) y no se admite migrar hacia una clave primaria compuesta ni desde ella una vez creada la tabla \cite{django2026cpk}. Estos límites explican la restricción de clave foránea compuesta propia del proyecto y la limitación de la migración inicial descrita en la sección \ref{subsec:hallazgo-migraciones-orm}.
 
 \section{Idioms en el modelo conceptual}
 \label{sec:idioms-modelo-conceptual}
