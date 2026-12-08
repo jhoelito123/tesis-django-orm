@@ -77,15 +77,38 @@ Petición o respuesta inválida & HTTP \texttt{400} / \texttt{5xx} (\texttt{bad\
 \end{table}
 
 Como mejora futura en la capa de interfaz, dado que el cliente ya dispone de la función \texttt{fetchGeneratorHealth} para consultar el \textit{endpoint} \texttt{GET /health} (distinguiendo los estados \texttt{loading}, \texttt{ready}, \texttt{failed} y \texttt{disabled}), se plantea vincular directamente dicha consulta al botón de generación para deshabilitarlo temporalmente o mostrar un indicador de carga mientras CodeT5 completa su inicialización.
-\section{Validación en un Entorno Real: Caso de Estudio del Sistema de Admisiones}
+
+\section{Caso de Estudio: Esquema del Sistema de Admisiones Universitario}
 \label{sec:caso-estudio-real}
 
-Con el propósito de evaluar la escalabilidad, precisión y robustez de la arquitectura híbrida desarrollada en un entorno de producción real, se llevó a cabo un caso de estudio institucional utilizando el esquema conceptual de un sistema de admisiones universitario original (proveniente de un archivo de modelado \texttt{.dbs}). 
+Con el propósito de evaluar el módulo sobre un esquema preexistente de mayor tamaño que los casos de prueba sintéticos, se realizó un caso de estudio con el esquema conceptual de un sistema de admisiones universitario, contenido en un archivo de modelado \texttt{.dbs}. El esquema no fue sometido a modificaciones para el estudio, y los modelos generados no se desplegaron en un sistema en operación; la evaluación se limitó a las métricas definidas en la sección~\ref{subsec:caso-estudio-metricas}.
 
-Este escenario representa una prueba de alta complejidad, dado que el dominio incluye múltiples entidades interconectadas, claves primarias compuestas con dependencias foráneas, transiciones históricas reflexivas y restricciones personalizadas.
+El dominio incluye entidades interconectadas, claves primarias compuestas con dependencias foráneas, transiciones históricas reflexivas y restricciones personalizadas.
 
-\subsection{Descripción del Esquema de Origen y Replicación}
-El sistema institucional procesado comprende un total de 18 entidades relacionales estructuradas, destacando patrones avanzados modelados mediante \textit{Idioms}:
+\subsection{Descripción del esquema de origen}
+\label{subsec:caso-estudio-esquema}
+
+El esquema comprende 18 entidades. La tabla~\ref{tab:caso-estudio-idioms} indica el número de relaciones por \textit{Idiom}, contadas en el \texttt{models.py} generado.
+
+\begin{table}[htbp]
+\centering
+\caption{Relaciones del caso de estudio por \textit{Idiom}.}
+\label{tab:caso-estudio-idioms}
+\begin{tabular}{lcc}
+\hline
+\textit{Idiom} & Relaciones & Con clave compuesta referenciada \\
+\hline
+Clasificación & 18 & 2 \\
+Maestro-detalle & 1 & 0 \\
+Reflexivo histórico & 2 & 0 \\
+Composición & 0 & 0 \\
+Reflexivo & 0 & 0 \\
+Es-un (\textit{is-a}) & 0 & 0 \\
+\hline
+Total & 21 & 2 \\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
@@ -94,7 +117,7 @@ El sistema institucional procesado comprende un total de 18 entidades relacional
     \label{fig:esquema-dbs-original}
 \end{figure}
 
-Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor híbrido procesó el contrato semántico y genera \texttt{models.py} de forma automatizada; la migración inicial puede requerir ajuste manual en escenarios con claves primarias compuestas y dependencias foráneas referenciadas por terceros modelos.
+Tras replicar el modelo en el diagramador basado en \textit{Idioms} (Figura~\ref{fig:diagrama-herramienta}), el motor híbrido procesó el contrato semántico y generó \texttt{models.py} sin intervención manual. La migración inicial sí requirió ajuste manual, por una limitación del orden de las operaciones cuando una clave primaria compuesta incluye una clave foránea y otro modelo la referencia (sección~\ref{subsec:hallazgo-migraciones-orm}).
 
 \begin{figure}[htbp]
     \centering
@@ -103,10 +126,24 @@ Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor h�
     \label{fig:diagrama-herramienta}
 \end{figure}
 
-\subsection{Código Django ORM Generado por la Herramienta}
-Como resultado del proceso de traducción automática, la herramienta generó la siguiente estructura de persistencia en Django ORM:
+\subsection{Métricas de evaluación}
+\label{subsec:caso-estudio-metricas}
 
-\begin{lstlisting}[caption={Extracto completo del código \texttt{models.py} generado automáticamente para el caso de estudio}, label={anx:codigo-caso-estudio}]
+Se definieron seis métricas, calculadas sobre el esquema completo:
+
+\begin{enumerate}
+    \item \textbf{Cobertura de entidades:} entidades del esquema para las que se generó un modelo, dividido entre el total de entidades (18).
+    \item \textbf{Cobertura de relaciones por \textit{Idiom}:} relaciones del modelo semántico emitidas en \texttt{models.py} con el campo y la clave que prescribe la tabla de mapeo (sección~\ref{sec:tabla-idioms}), dividido entre las relaciones del modelo semántico, para cada \textit{Idiom}.
+    \item \textbf{Aplicación de migraciones:} resultado binario de \texttt{makemigrations} y \texttt{migrate} sobre PostgreSQL, sin error.
+    \item \textbf{Correspondencia estructural:} número de tablas, columnas, claves primarias y claves foráneas de la base de datos creada, comparado con el esperado según \texttt{models.py} y con el esquema de origen.
+    \item \textbf{Intervención manual:} número de ajustes manuales, en \texttt{models.py} y en la migración, necesarios para cumplir las métricas~3 y~4.
+\end{enumerate}
+
+\subsection{Código Django ORM generado}
+\label{subsec:caso-estudio-codigo}
+La herramienta generó el \texttt{models.py} del Listado~\ref{anx:codigo-caso-estudio} para el esquema replicado:
+
+\begin{lstlisting}[caption={Código \texttt{models.py} generado para el caso de estudio (18 modelos)}, label={anx:codigo-caso-estudio}]
 from django.db import models
 from .idiom_constraints import CompositeForeignKeyConstraint
 from .idiom_sequences import SequentialIdMixin
@@ -324,7 +361,9 @@ class Transicion_estado_admision(SequentialIdMixin, models.Model):
 \end{lstlisting}
 
 \paragraph{Observaciones sobre el código generado en el Listado~\ref{anx:codigo-caso-estudio}}
-El fragmento generado refleja el comportamiento literal de las reglas actuales del prototipo sobre el modelo de entrada sin modificar el diagrama original. En particular, \texttt{fecha\_anulacion} se genera sin \texttt{null=True} porque el esquema actual no captura nulabilidad por atributo; la referencia hacia \texttt{Estudiante} sigue la regla del patrón presente en el modelo de origen; los identificadores como \texttt{related\_name="classification2"} o \texttt{master\_detail0} corresponden a nombres generados automáticamente por el motor cuando no se especifica un rol semántico; y los campos de texto se emiten con longitud fija (\texttt{CharField(max\_length=255)}) al no propagarse longitudes de origen. Estas condiciones son coherentes con las limitaciones declaradas en el objetivo específico~4 y en la sección de alcance y limitaciones.
+El listado refleja el comportamiento de las reglas actuales del prototipo sobre el diagrama de entrada, sin modificarlo. Contiene 21 relaciones: 1 de maestro-detalle (\texttt{master\_detail0}), 18 de clasificación (\texttt{classification1} a \texttt{classification18}, de las cuales dos se emitieron como \texttt{ForeignObject} con \texttt{CompositeForeignKeyConstraint}) y 2 reflexivas históricas (\texttt{historic\_reflexive19} y \texttt{historic\_reflexive20}). Los índices de los \texttt{related\_name} son consecutivos de 0 a 20, sin omisiones.
+
+Se identificaron tres diferencias respecto al esquema de origen que no impidieron aplicar las migraciones: \texttt{fecha\_anulacion} se generó sin \texttt{null=True}, porque el esquema actual no captura la nulabilidad por atributo; los campos de texto se emitieron con longitud fija (\texttt{CharField(max\_length=255)}), porque no se propagan longitudes de origen; y los \texttt{related\_name} se generaron automáticamente a partir del \textit{Idiom} y de un índice, al no especificarse un rol semántico. Estas condiciones corresponden a las limitaciones descritas en la sección de alcance y limitaciones. La tabla~\ref{tab:correspondencia-entidad-modelo} relaciona cada entidad con su modelo y con el patrón generado.
 
 \begingroup
 \def\_{\textunderscore\allowbreak}
@@ -367,16 +406,17 @@ transicion\_estado\_admision & Transicion\_estado\_admision & Reflexivo históri
 \subsection{Limitación: Orden de las Operaciones en la Migración Inicial}
 \label{subsec:hallazgo-migraciones-orm}
 
-Durante la validación del caso de estudio del sistema de admisiones (18 entidades en la aplicación \texttt{admisiones}, ejecutada sobre PostgreSQL), se identificó una limitación al aplicar la migración inicial generada por Django a partir del \texttt{models.py} producido. En la ejecución observada con Django 6.1.3, la aplicación de migraciones falló con la excepción \texttt{FieldDoesNotExist}:
+Durante la validación del caso de estudio del sistema de admisiones (18 entidades en la aplicación \texttt{admisiones}, ejecutada sobre PostgreSQL), se identificó una limitación al aplicar la migración inicial generada por Django a partir del \texttt{models.py} producido.
+En la ejecución observada con Django 6.1.3, la aplicación de migraciones falló con la excepción \texttt{FieldDoesNotExist}:
 
 \begin{quote}
     \texttt{Razon\_anulacion has no field named 'id\_tipo\_razon\_anulacion'}
 \end{quote}
 
 \paragraph{Causa técnica y reproducción aislada}
-En la migración generada, la operación \texttt{CreateModel} de \texttt{Razon\_anulacion} definía una \texttt{CompositePrimaryKey} sobre los campos \texttt{id\_razon\_anulacion} e \texttt{id\_tipo\_razon\_anulacion}, pero el segundo campo ---correspondiente a una clave foránea--- no figuraba dentro de dicha operación inicial. Django emitía su incorporación más adelante mediante una operación \texttt{AddField} ubicada después de crear \texttt{Admision} y \texttt{Admision\_periodo}, modelos que referencian a \texttt{Razon\_anulacion}. Como resultado, la migración intentaba resolver una clave primaria compuesta sobre un campo aún inexistente. Se infiere que el optimizador de migraciones de Django no reincorporó ese \texttt{AddField} al \texttt{CreateModel} debido a la operación intermedia que referencia al modelo, aunque esta hipótesis no se verificó directamente en el código fuente de Django.
+En la migración generada, la operación \texttt{CreateModel} de \texttt{Razon\_anulacion} definía una \texttt{CompositePrimaryKey} sobre los campos \texttt{id\_razon\_anulacion} e \texttt{id\_tipo \_razon\_anulacion}, pero el segundo campo ---correspondiente a una clave foránea--- no figuraba dentro de dicha operación inicial. Django emitía su incorporación más adelante mediante una operación \texttt{AddField} ubicada después de crear \texttt{Admision} y \texttt{Admision\_periodo}, modelos que referencian a \texttt{Razon\_anulacion}. Como resultado, la migración intentaba resolver una clave primaria compuesta sobre un campo aún inexistente. Se infiere que el optimizador de migraciones de Django no reincorporó ese \texttt{AddField} al \texttt{CreateModel} debido a la operación intermedia que referencia al modelo, aunque esta hipótesis no se verificó directamente en el código fuente de Django.
 
-Para aislar el comportamiento del generador de código frente al comportamiento del \textit{framework}, se reprodujo el escenario con tres modelos escritos manualmente: un modelo padre, un modelo con clave primaria compuesta que incluye una clave foránea hacia el padre y un tercer modelo con un \texttt{ForeignObject} hacia el segundo. Al eliminar el tercer modelo o renombrar el padre para alterar su orden alfabético, la migración se aplicó sin error. Este comportamiento coincide con el reporte \texttt{\#37337} del sistema de incidencias de Django, cerrado como \textit{worksforme}.
+Para aislar el comportamiento del generador de código frente al comportamiento del \textit{framework}, se reprodujo el escenario con tres modelos escritos manualmente: un modelo padre, un modelo con clave primaria compuesta que incluye una clave foránea hacia el padre y un tercer modelo con un \texttt{ForeignObject} hacia el segundo. Al eliminar el tercer modelo o renombrar el padre para alterar su orden alfabético, la migración se aplicó sin error. Este comportamiento coincide con el reporte \texttt{\#37337} del sistema de incidencias de Django, cerrado como \textit{worksforme}. % VERIFICAR el estado del ticket antes de entregar.
 
 \paragraph{Intervención en la migración y alcance de la limitación}
 Para continuar con la validación en el entorno de pruebas sobre PostgreSQL (con la migración ajustada en Django 6.0.6 para la aplicación \texttt{admisiones}), la migración inicial se modificó manualmente en tres puntos específicos, sin alterar el resto del archivo:
@@ -389,21 +429,58 @@ Para continuar con la validación en el entorno de pruebas sobre PostgreSQL (con
 
 Tras estos ajustes, la migración se aplicó sin errores. En consecuencia, el generador produce un archivo \texttt{models.py} válido, pero la migración inicial generada por Django puede requerir ajuste manual cuando una clave primaria compuesta involucra una clave foránea y otro modelo la referencia. Esta condición queda registrada como limitación del trabajo; no se evaluaron diseños alternativos como añadir una columna entera en la clave combinada con \texttt{ForeignObject}.
 
-\subsection{Verificación Final de Integridad y Esquema en Base de Datos}
+\paragraph{Resultado frente a las métricas}
+Sin los tres ajustes, la métrica~3 no se cumplió, por el error \texttt{FieldDoesNotExist}; con ellos se cumplió. Los tres ajustes se hicieron en el archivo de migración, y \texttt{models.py} no se modificó, por lo que la métrica~5 fue de 3 ajustes.
+
+\subsection{Verificación final del esquema en la base de datos}
 \label{subsec:verificacion-integridad-bd}
 
-Tras aplicar los ajustes puntuales descritos en la migración inicial, se completó la actualización del esquema sobre \texttt{PostgreSQL}.
+Tras aplicar los tres ajustes descritos, la migración se aplicó sobre PostgreSQL. Se contó el número de tablas, columnas, claves primarias y claves foráneas de la base de datos creada y se comparó con el esperado según el \texttt{models.py} generado y con el esquema de origen (Tabla~\ref{tab:caso-estudio-bd}). El esperado se obtuvo del Listado~\ref{anx:codigo-caso-estudio}: 18 tablas, 107 columnas, 18 claves primarias (3 compuestas) y 23 claves foráneas (21 de \texttt{ForeignKey} y 2 de \texttt{CompositeForeignKeyConstraint}).
 
-La inspección del esquema resultante en la base de datos permitió verificar que las estructuras de tablas, claves primarias compuestas, claves foráneas y restricciones soportadas por el generador se aplicaron en \texttt{PostgreSQL} conforme al diseño esperado dentro del alcance definido para el prototipo.
+\begin{table}[htbp]
+\centering
+\caption{Elementos del esquema esperados y obtenidos en PostgreSQL.}
+\label{tab:caso-estudio-bd}
+\begin{tabular}{lccc}
+\hline
+Elemento & Esperado (\texttt{models.py}) & Obtenido (PostgreSQL) & Esquema de origen \\
+\hline
+Tablas & 18 & 18 & 18 \\
+Columnas & 107 & 107 & 107 \\
+Claves primarias & 18 & 18 & 107 \\
+Claves foráneas & 23 & 23 & 107 \\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
-    \caption{Esquema relacional final generado e instanciado exitosamente en el motor de base de datos tras las migraciones.}
+    \caption{Esquema relacional resultante en PostgreSQL tras aplicar las migraciones.}
     \label{fig:esquema-bd-resultado}
 \end{figure}
 
-Esta validación muestra que el generador produjo un esquema equivalente al del modelo de origen para este caso de estudio, tras ajustar el orden de las operaciones de migración, sin que ello implique despliegue en producción ni cobertura de escenarios fuera del alcance del prototipo.
+Los conteos de la base de datos coincidieron con los esperados y con los del esquema de origen. La verificación se limitó a esos conteos: no se comparó el tipo de dato de cada columna ni la nulabilidad, cuyas diferencias se describen en las observaciones del Listado~\ref{anx:codigo-caso-estudio}. El caso de estudio no implicó despliegue en producción ni cobertura de escenarios fuera del alcance del prototipo.
+
+\subsection{Resumen de resultados por métrica}
+\label{subsec:caso-estudio-resumen}
+
+\begin{table}[htbp]
+\centering
+\caption{Resultados del caso de estudio por métrica.}
+\label{tab:caso-estudio-resultados}
+\begin{tabular}{lcl}
+\hline
+Métrica & Valor & Evidencia \\
+\hline
+1. Cobertura de entidades & 18/18 & Tabla~\ref{tab:correspondencia-entidad-modelo} \\
+2. Cobertura de relaciones & 21/21 & Tabla~\ref{tab:caso-estudio-idioms} \\
+3. Aplicación de migraciones & No sin ajuste; sí con ajuste & Sección~\ref{subsec:hallazgo-migraciones-orm} \\
+4. Correspondencia estructural & 4/4 & Tabla~\ref{tab:caso-estudio-bd} \\
+5. Intervención manual & 3 ajustes (migración); 0 (\texttt{models.py}) & Sección~\ref{subsec:hallazgo-migraciones-orm} \\
+\hline
+\end{tabular}
+\end{table}
 
 \newpage
 \section{Validación Complementaria: Subsistema de Estructura Institucional}
