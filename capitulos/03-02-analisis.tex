@@ -1,0 +1,282 @@
+\chapter{ANÁLISIS Y DISEÑO}
+\label{cap:analisis-diseno}
+
+
+\section{Proyecto base: diagramador entidad-relación basado en \textit{Idioms}}
+El contexto de este proyecto radica en la necesidad de automatizar la fase de transición entre el diseño conceptual de bases de datos y su implementación lógica, particularmente dentro de entornos de desarrollo orientados al \textit{framework} Django.
+
+El punto de partida es el ``Diagramador de Modelado Conceptual basado en Idioms'' (el Proyecto Base). Esta herramienta fue concebida bajo el paradigma de la Generación de Lenguajes Específicos de Dominio (\textit{DSLs}), empleando una gramática formal de \textit{Idioms} \cite{fowler2002poeaa}. Su propósito fundamental es capturar el diseño conceptual Entidad-Relación (E-R) de manera formal, abstracta y estandarizada. Mediante el uso de ANTLR4, se genera un analizador léxico y sintáctico a partir de la gramática definida para \textit{Idioms}. Este analizador procesa las entradas y produce un árbol de análisis (\textit{Parse Tree}), que representa la estructura sintáctica de la descripción del modelo conceptual \cite{parr2013definitive}.
+
+Si bien el Diagramador permitía procesar las descripciones del modelo conceptual y obtener una representación estructurada de su contenido, su implementación original no contemplaba un mecanismo automatizado para la generación de código dirigido específicamente a la capa de persistencia de Django ORM. Este proyecto se centra en cubrir, precisamente, esa brecha mediante el desarrollo de un módulo traductor híbrido que conecta el modelado conceptual con el código de producción.
+\section{Descripción}
+\label{sec:descripcion}
+
+El área de aplicación de este módulo es la Ingeniería de la Capa de Persistencia dentro del Ecosistema Django.
+
+El flujo de trabajo tradicional del desarrollador Django requiere una traducción determinista y perfecta del diseño de datos conceptual a la implementación lógica en el \texttt{models.py}. Enfatizando en este proceso, se cuenta con un \textit{pipeline} eficiente:
+
+\begin{itemize}
+    \item \textbf{Punto Crítico:} La etapa de la Traducción Semántica, que convierte la información estructurada del \textit{AST} en código ejecutable de Django (un proceso típicamente tedioso).
+    \item \textbf{Solución del Proyecto:} Se utiliza una arquitectura híbrida donde el modelo de IA CodeT5 traduce los atributos de cada entidad a campos de Django; la capa determinista calcula claves, traduce relaciones según el Idiom y ensambla models.py
+    \item \textbf{Impacto:} El proyecto busca transformar el área de aplicación al minimizar el tiempo de desarrollo y garantizar la coherencia estricta entre el modelo conceptual y el código generado, liberando al desarrollador para concentrarse en la lógica de negocio.
+\end{itemize}
+
+\subsection{Procesos}
+\label{sec:procesos}
+
+Este apartado describe el proceso de flujo de trabajo (\textit{workflow}) que el sistema implementará para traducir un diseño de modelo Entidad-Relación (E-R), definido bajo la Gramática de \textit{Idioms}, al código de la capa de persistencia (\texttt{models.py}) de Django. El proceso se divide en cuatro etapas principales que definen el \textit{pipeline} de traducción híbrido.
+
+En la ingeniería de traductores de código modernos, el uso de modelos de lenguaje basados en inteligencia artificial (como los Transformers) ha ganado relevancia; sin embargo, delegar la totalidad de la lógica sintáctica a un modelo estocástico puede introducir alucinaciones o inconsistencias estructurales en dominios estrictos como la persistencia de bases de datos. Por esta razón, la literatura recomienda el uso de arquitecturas híbridas, las cuales combinan la flexibilidad de la generación neuronal para componentes altamente repetitivos con la precisión absoluta de los motores basados en reglas determinísticas para las restricciones estructurales y relacionales \cite{pressman2020ingenieria}.
+
+Bajo este principio, el proceso de traducción del proyecto se estructura en el siguiente \textit{pipeline}:
+
+\subsection{Proceso de Generación del Módulo de Traducción}
+\label{subsec:proceso-generacion-modulo}
+
+El proceso de generación del módulo de traducción inicia a partir del modelo definido mediante el lenguaje \textit{Idioms} y concluye con la generación de un archivo \texttt{models.py} compatible con Django ORM. Para el segundo prototipo se plantea una arquitectura híbrida que combina la generación mediante el modelo CodeT5 con un procesamiento determinístico de las relaciones identificadas en el modelo semántico.
+
+Esta separación de responsabilidades surge a partir de los resultados obtenidos durante la evaluación del primer prototipo, en el cual se observó que CodeT5 presentaba dificultades para generar de manera consistente las relaciones entre entidades. Por este motivo, el segundo prototipo mantiene el uso del modelo para la generación de entidades y atributos, mientras que las relaciones son procesadas mediante reglas determinísticas antes de integrarse en los modelos Django generados.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{diagramas/proceso_traduccion/proceso_traduccion.png}
+    \caption{Diagrama de flujo del proceso híbrido de traducción hacia Django ORM.}
+    \label{fig:proceso-traduccion}
+\end{figure}
+
+\subsubsection*{Etapa 1: Análisis del modelo Idioms}
+
+Esta etapa corresponde al procesamiento inicial del modelo definido mediante el lenguaje \textit{Idioms}.
+
+\begin{itemize}
+    \item \textbf{Definición del modelo:} El usuario construye el modelo conceptual utilizando las construcciones proporcionadas por el lenguaje \textit{Idioms}.
+    \item \textbf{Análisis sintáctico:} ANTLR4 procesa la entrada de acuerdo con la gramática definida para el lenguaje, permitiendo identificar las entidades, atributos y relaciones presentes en el modelo.
+    \item \textbf{Construcción de la representación semántica:} La información obtenida durante el análisis es organizada en una representación semántica intermedia que contiene las entidades, sus atributos y las relaciones existentes entre ellas.
+\end{itemize}
+
+\subsubsection*{Etapa 2: Generación de entidades y atributos mediante CodeT5}
+
+En esta etapa se utiliza CodeT5 para transformar la información correspondiente a las entidades y sus atributos en estructuras compatibles con Django ORM.
+
+\begin{itemize}
+    \item \textbf{Preparación de la entrada:} A partir de la representación semántica se obtiene la información necesaria para describir las entidades y atributos que serán procesados por CodeT5.
+    \item \textbf{Inferencia del modelo:} CodeT5, previamente ajustado mediante \textit{fine-tuning} con el conjunto de datos preparado para el proyecto, genera las estructuras correspondientes a los modelos Django y sus respectivos campos.
+    \item \textbf{Obtención de los modelos base:} Como resultado de esta etapa se obtiene una representación de los modelos Django que contiene las entidades y atributos generados, pero cuya información de relaciones será incorporada posteriormente mediante el procesamiento determinístico.
+\end{itemize}
+
+\subsubsection*{Etapa 3: Procesamiento determinístico de las relaciones}
+
+A diferencia de la generación de entidades y atributos, las relaciones son procesadas mediante reglas explícitas. Esta etapa tiene como objetivo garantizar que la correspondencia entre las relaciones definidas en \textit{Idioms} y las construcciones equivalentes de Django ORM se realice de manera controlada.
+
+\begin{itemize}
+    \item \textbf{Identificación de las relaciones:} Se recorren las relaciones presentes en la representación semántica, identificando su tipo, entidad de origen, entidad de destino y, cuando corresponde, el rol asociado.
+    \item \textbf{Aplicación de reglas de traducción:} Para cada tipo de relación se aplica una regla determinística que establece la construcción correspondiente en Django ORM.
+    \item \textbf{Generación del campo de relación:} El resultado de la traducción se representa como un campo Django que posteriormente será asociado con el modelo correspondiente. Por ejemplo, una relación de clasificación entre \texttt{User} y \texttt{Country} con el rol \texttt{nationality} puede traducirse en un campo \texttt{ForeignKey} dentro del modelo \texttt{User}.
+\end{itemize}
+
+\subsubsection*{Etapa 4: Integración y generación del archivo final}
+
+Una vez procesadas las entidades, atributos y relaciones, ambas partes del proceso son integradas para construir el código Django ORM final.
+
+\begin{itemize}
+    \item \textbf{Integración de las relaciones:} Los campos de relación obtenidos mediante el procesamiento determinístico son incorporados al modelo Django correspondiente.
+    \item \textbf{Construcción de los modelos:} Se combinan las clases, atributos y campos de relación correspondientes a cada entidad, manteniendo la estructura definida en la representación semántica de entrada.
+    \item \textbf{Generación del archivo:} Finalmente, los modelos integrados son ensamblados en el archivo \texttt{models.py}, que constituye la salida del proceso de traducción hacia Django ORM.
+\end{itemize}
+
+\section{Análisis de Requerimientos}
+\label{sec:analisis-requerimientos}
+
+Los requerimientos se derivaron de los objetivos específicos (sección~\ref{subsec:objetivos-especificos}) y de las restricciones del sistema base \parencite{huayllas2026diagramador}. No se levantaron con usuarios finales, porque el producto es un módulo de generación de código para una herramienta existente.
+
+\subsection{Requerimientos funcionales}
+\label{subsec:requerimientos-funcionales}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Requerimientos funcionales y objetivo específico del que derivan.}
+\label{tab:requerimientos-funcionales}
+\begin{tabular}{p{1.1cm}p{9.2cm}p{1.6cm}}
+\hline
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Objetivo} \\
+\hline
+RF1 & Interpretar un diseño conceptual expresado con los seis \textit{Idioms} y producir un contrato semántico (\texttt{semantic.json}). & OE1 \\
+RF2 & Generar, para cada entidad, el modelo de Django con los campos que corresponden a sus atributos. & OE2, OE3 \\
+RF3 & Generar claves primarias simples y compuestas. & OE3, OE4 \\
+RF4 & Generar las relaciones de cada \textit{Idiom}, con la clave foránea y el criterio de \texttt{on\_delete} que corresponden. & OE3, OE4 \\
+RF5 & Generar restricciones de clave foránea compuesta cuando la clave referenciada es compuesta. & OE4 \\
+RF6 & Generar identificadores consecutivos para las claves que lo requieren. & OE4 \\
+RF7 & Permitir elegir el mecanismo de asignación de campos de atributos (\texttt{CodeT5} o tabla de tipos). & OE2, OE3 \\
+RF8 & Exponer la generación mediante un servicio HTTP y un cliente integrado al diagramador. & OE2 \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+\subsection{Requerimientos no funcionales}
+\label{subsec:requerimientos-no-funcionales}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Requerimientos no funcionales, criterio de verificación y objetivo asociado.}
+\label{tab:requerimientos-no-funcionales}
+\begin{tabular}{p{1.1cm}p{5.0cm}p{3.6cm}p{1.6cm}}
+\hline
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Criterio de verificación} & \textbf{Objetivo} \\
+\hline
+RNF1 & Compatibilidad con \texttt{Python} 3.12, Django 6.1.3 y \texttt{PostgreSQL} 16.2. & Pruebas de integración y migración contra PostgreSQL & OE5 \\
+RNF2 & Exactitud del código generado para los atributos. & Coincidencia exacta de la línea de campo (Tabla~\ref{tab:corrida-a}) & OE3 \\
+RNF3 & Verificabilidad de la capa determinista. & Pruebas unitarias y cobertura de líneas y ramas & OE4, OE5 \\
+RNF4 & Tiempo de generación acotado. & Tiempo de generación medido (Tabla~\ref{tab:corrida-a}) & OE3 \\
+RNF5 & El modelo de lenguaje no se ejecuta en el navegador, por su tamaño. & Servicio \textit{backend} independiente (sección~\ref{sec:arquitectura-integracion}) & OE2 \\
+RNF6 & El código generado debe poder migrarse en PostgreSQL. & \texttt{makemigrations} y \texttt{migrate} sin error (sección~\ref{subsec:hallazgo-migraciones-orm}) & OE5 \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+\section{Diseño del Sistema}
+\subsection{Arquitectura general y justificación de diseño}
+\label{subsec:p2-arquitectura}
+
+La arquitectura híbrida establece una clara separación de responsabilidades entre el modelo generativo y una capa de procesamiento determinístico en Python:
+\begin{itemize}
+    \item \textbf{CodeT5 (Especializado en Atributos):} Mantiene la responsabilidad de traducir únicamente el conjunto de atributos simples de una sola entidad a sus correspondientes campos de Django ORM (ej., \texttt{IntegerField}, \texttt{CharField}).
+    \item \textbf{Capa Determinística (Especializada en Estructura y Relaciones):} Procesa de forma algorítmica la validación del contrato, el cálculo de PK simples y compuestas, la propagación de llaves, la aplicación de reglas relacionales para los \textit{Idioms}, el manejo de restricciones de integridad y la construcción final del archivo \texttt{models.py}.
+\end{itemize}
+
+Ambos componentes interactúan exclusivamente mediante el intercambio de estructuras de datos (arreglos de campos en JSON) sin compartir espacio de memoria o código, garantizando un acoplamiento débil.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{diagramas/arquitectura_hibrida_p2/arquitectura_hibrida_p2.png}
+    \caption{Arquitectura híbrida combinando CodeT5 y la capa determinística en Python.}
+    \label{fig:arquitectura-hibrida-p2}
+\end{figure}
+
+\subsubsection{Evaluación del Aporte de CodeT5 frente a la Tabla de Tipos}
+\label{subsec:evaluacion-codet5-vs-tabla}
+
+Se evaluó si CodeT5 aporta una ventaja medible respecto de la tabla determinista de tipos (\texttt{typemap.py}) en la traducción de atributos a campos de Django. Se compararon tres brazos sobre el mismo conjunto de atributos con semilla fija (\texttt{0}) y en el mismo orden: la tabla del sistema (\texttt{typemap.py} sobre los 8 tipos canónicos: \texttt{string}, \texttt{int}, \texttt{float}, \texttt{boolean}, \texttt{date}, \texttt{time}, \texttt{decimal} y \texttt{binary}); la tabla con un normalizador (minúsculas, sinónimos SQL y en español, \texttt{varchar(n)} y \texttt{numeric(p,s)}), que constituye la línea base más exigente que podría construir un desarrollador sin recurrir a un modelo; y \texttt{Salesforce/codet5-base} \cite{wang2021codet5, raffel2020t5} ajustado (aproximadamente 220 millones de parámetros, versión v6), con decodificación voraz (\texttt{num\_beams=1}) y lotes de 8 \textit{prompts}, con el modelo previamente cargado en memoria. La unidad de análisis fue el atributo y la métrica principal fue la exactitud por coincidencia exacta de la línea generada (por ejemplo, \texttt{nombre = models.CharField(max\_length=255)}), acompañada de la exactitud de la clase de campo e intervalos de confianza de Wilson al 95\,\% \cite{wilson1927}.
+
+El conjunto principal (Corrida A, dominio real) constó de 200 atributos en 34 entidades ($\le 6$ atributos por entidad) con los 8 tipos canónicos y nombres de entidad y atributo no presentes en el \textit{dataset} de entrenamiento (8 tipos $\times$ 25 repeticiones). La medición de latencia se realizó sobre este conjunto, con el modelo ya cargado en CPU, en un equipo con procesador Intel Core i5-6400 (4 núcleos y 4 hilos, 2,70\,GHz), 8,0\,GB de memoria RAM (2133\,MHz) y unidad HDD, utilizando \texttt{PyTorch} 2.14.1 y \texttt{transformers} 4.57.6.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Resultados en el dominio (Corrida A, $n = 200$ atributos en 34 entidades; IC de Wilson al 95\,\%). El tiempo excluye la carga inicial del modelo.}
+\label{tab:corrida-a-dominio-real}
+\begin{tabular}{p{0.23\textwidth}p{0.22\textwidth}p{0.15\textwidth}p{0.14\textwidth}p{0.18\textwidth}}
+\hline
+\textbf{Brazo} & \textbf{Exactitud línea} & \textbf{IC 95\,\%} & \textbf{Exactitud clase} & \textbf{Tiempo (34 ent.)} \\
+\hline
+Tabla (\texttt{typemap.py}) & 100\,\% (200/200) & [98,1--100] & 100\,\% & $< 0{,}001\,\mathrm{s}$ \\
+Tabla + normalizador & 100\,\% (200/200) & [98,1--100] & 100\,\% & $0{,}001\,\mathrm{s}$ \\
+CodeT5 v6 & 100\,\% (200/200) & [98,1--100] & 100\,\% & $63{,}7\,\mathrm{s}$ ($\approx 1{,}9\,\mathrm{s}$/ent.) \\
+\hline
+\end{tabular}
+\end{table}
+
+En el dominio cerrado del diagramador, los tres brazos alcanzaron la misma exactitud (100\,\%, IC 95\,\% [98,1--100]), por lo que no se observó ventaja de CodeT5. El modelo requirió $63{,}7\,\mathrm{s}$ para las 34 entidades ($\approx 1{,}9\,\mathrm{s}$ por entidad) y alrededor de $850\,\mathrm{MB}$ en disco, frente a menos de $1\,\mathrm{ms}$ de la tabla. Este resultado es coherente con el diseño del sistema: la salida esperada corresponde a una correspondencia fija de 8 tipos a 8 campos que la tabla ya contiene, y el modelo solo traduce los atributos de una entidad a líneas de campo, mientras que claves, relaciones y ensamblado pertenecen a la capa determinista. En consecuencia, la corrección del código generado no depende del modelo, sino de la capa determinista y de la comprobación de su salida (\texttt{fields\_check}), que contrasta la clase de campo generada con la esperada para el tipo declarado.
+
+De forma complementaria y exploratoria (Corrida B, detallada en el Anexo~\ref{anx:experimento-c410}), se evaluaron 255 atributos en 43 entidades (51 expresiones reservadas para prueba $\times$ 5 repeticiones) repartidas en seis categorías: \texttt{canonical} (40), \texttt{case} (30), \texttt{sql} (30), \texttt{param} (80), \texttt{es} (45) y \texttt{nl} (30). En esta corrida, CodeT5 obtuvo 31,4\,\% de coincidencia exacta de línea (IC 95\,\% [26,0--37,3]; 80/255) y 52,2\,\% en clase de campo, frente a 88,2\,\% de coincidencia exacta de la tabla con normalizador y 15,7\,\% de la tabla sin normalizar, con un tiempo de $182{,}4\,\mathrm{s}$ para las 43 entidades. De las 255 salidas de CodeT5, 80 coincidieron exactamente, 53 acertaron la clase pero variaron los parámetros (emitiendo por lo general valores por defecto como \texttt{max\_length=255}, \texttt{max\_digits=10} o \texttt{decimal\_places=2}), 73 presentaron clase incorrecta —de las cuales 69 correspondieron a clases inexistentes en Django, como \texttt{NumericField} (15 veces), \texttt{VARCHAR}, \texttt{BlobField}, \texttt{RealField}, \texttt{DatetimeField}, \texttt{MonedaField}, \texttt{CadenaField} o \texttt{ByteField} (5 o 6 veces cada una)— y 49 no produjeron ninguna línea utilizable para el atributo.
+
+\paragraph{Hallazgo metodológico.} En la Corrida B, 3 atributos canónicos o en mayúsculas (\texttt{float}, \texttt{BINARY} y \texttt{Decimal}) fallaron no por el tipo en sí, sino porque otros atributos no canónicos dentro de la misma entidad desordenaron la salida del modelo (en una entidad no se obtuvo ninguna línea utilizable y en otra solo una). Por ello, la exactitud en el dominio real se midió exclusivamente con entidades de tipos canónicos (Corrida A), y el 97,5\,\% de la subcategoría \texttt{canonical} en la Corrida B no se reporta como exactitud en el dominio. Asimismo, el contrato semántico rechaza tipos fuera de los 8 admitidos, de modo que las expresiones no canónicas de la Corrida B no ingresan al modelo durante la operación normal del sistema.
+
+\paragraph{Amenazas a la validez.} Las respuestas esperadas y las reglas del normalizador fueron definidas por un solo autor; las expresiones no canónicas de la Corrida B son sintéticas; se evaluó un único modelo con una configuración de decodificación (\texttt{num\_beams=1}); y la medición se ejecutó en un equipo personal.
+
+\paragraph{Conclusión de la comparación.} CodeT5 reproduce con exactitud la correspondencia de tipos en el dominio cerrado, pero no supera a la tabla en el dominio real ni generaliza de forma fiable fuera de él. Se mantuvo como componente intercambiable (\texttt{attributes=codet5|table}), y el aporte principal del trabajo se sitúa en la representación semántica y en el motor de reglas por Idioms.
+
+\subsection{Arquitectura del Sistema (Modelo C4)}
+\label{subsec:arquitectura-c4}
+
+Con el propósito de documentar la arquitectura de software de manera clara, jerárquica y estandarizada, se adopta la notación del modelo C4 (\textit{Context, Containers, Components, and Code}). Esta metodología permite visualizar la solución desde una perspectiva macroscópica de interacción con el entorno hasta el desglose interno de sus módulos de procesamiento.
+
+\subsubsection{Simbología y Convenciones Gráficas}
+Para facilitar la lectura de los diagramas arquitectónicos presentados en esta sección, la Tabla~\ref{tab:leyenda-c4} establece el significado semántico de los elementos y códigos de color empleados conforme al estándar de notación C4.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Leyenda de elementos y código de colores utilizados en los diagramas C4.}
+    \label{tab:leyenda-c4}
+    \begin{tabular}{|p{3.5cm}|p{3.4cm}|p{7.3cm}|}
+        \hline
+        \textbf{Elemento} & \textbf{Muestra Visual} & \textbf{Significado en la Arquitectura} \\
+        \hline
+        \textbf{Actor / Persona} & \colorbox{c4Persona}{\rule{0.45cm}{0.45cm}} \small Azul oscuro & Rol de usuario humano que interactúa directamente con las interfaces del sistema. \\
+        \hline
+        \textbf{Sistema Principal} & \colorbox{c4Sistema}{\rule{0.45cm}{0.45cm}} \small Azul medio & Sistema de software desarrollado como núcleo de este proyecto de grado (\textit{Django Generator}). \\
+        \hline
+        \textbf{Sistema Externo} & \fcolorbox{c4BordeExterno}{c4Externo}{\rule{0.42cm}{0.42cm}} \small Gris & Herramientas, aplicaciones o motores de bases de datos externos con los que se integra el sistema. \\
+        \hline
+        \textbf{Relación / Flujo} & \texttt{--{}>} \small Línea punteada & Dirección de la dependencia, comunicación o intercambio de artefactos entre elementos. \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsubsection{Nivel 1: Diagrama de Contexto del Sistema}
+\label{subsec:c4-contexto}
+
+El diagrama de contexto (Figura~\ref{fig:c4-contexto}) sitúa al sistema desarrollado dentro de su ecosistema operativo, identificando al usuario principal y las fronteras con los sistemas externos que intervienen en el ciclo de vida del modelado y la persistencia de datos.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{diagramas/c4_contexto.PNG}
+    \caption{Diagrama de Contexto (Nivel 1 - Modelo C4) del sistema \textit{Django Generator}.}
+    \label{fig:c4-contexto}
+\end{figure}
+
+Como se ilustra en la Figura~\ref{fig:c4-contexto}, la interacción entre los actores y sistemas se articula mediante el siguiente flujo:
+
+\begin{itemize}
+    \item \textbf{Diseñador de modelos ER (Actor):} Representa al desarrollador o arquitecto de software con conocimientos en modelado Entidad-Relación que inicia el diseño conceptual de la base de datos e integra posteriormente los artefactos generados en su aplicación destino.
+    \item \textbf{Idioms Designer (Sistema Externo):} Herramienta visual de diagramación donde el usuario construye el esquema conceptual aplicando patrones estructurales (\textit{Idioms}). Este sistema serializa el diagrama en una representación intermedia (\texttt{semantic.json}) y la envía al generador para recibir de vuelta los archivos de código fuente.
+    \item \textbf{Django Generator (Sistema Principal):} Constituye el núcleo desarrollado en esta investigación. Encapsula la lógica híbrida (determinística y basada en aprendizaje profundo) responsable de interpretar la representación semántica y traducirla automáticamente en archivos válidos para Django ORM (\texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
+    \item \textbf{Proyecto Django del usuario y PostgreSQL (Sistemas Externos):} Representan el entorno de destino donde el diseñador incorpora los archivos generados. A través del motor de migraciones de Django (\texttt{makemigrations} y \texttt{migrate}), las definiciones orientadas a objetos se materializan finalmente en tablas, claves y restricciones físicas dentro del gestor PostgreSQL.
+\end{itemize}
+
+\subsubsection{Nivel 2: Diagrama de Contenedores del Sistema}
+\label{subsec:c4-contenedores}
+
+El diagrama de contenedores (Figura~\ref{fig:c4-contenedores}) descompone la frontera del sistema \textit{Django Generator} para mostrar las unidades ejecutables y artefactos de almacenamiento que intervienen en la traducción del esquema conceptual, así como los protocolos y responsabilidades de cada parte.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{diagramas/c4_contenedores.PNG}
+    \caption{Diagrama de Contenedores (Nivel 2 - Modelo C4) del sistema \textit{Django Generator}.}
+    \label{fig:c4-contenedores}
+\end{figure}
+
+La distribución de responsabilidades y flujos entre contenedores se organiza de la siguiente manera:
+
+\begin{itemize}
+    \item \textbf{Idioms Designer (Sistema Externo):} Inicia la comunicación mediante peticiones \texttt{HTTP/JSON}, enviando la representación conceptual (\texttt{semantic.json}) y recibiendo los archivos generados para su posterior integración.
+    \item \textbf{Servicio generador (Contenedor Python / FastAPI):} Expone la API HTTP que recibe el modelo E-R, coordina el flujo de traducción, consulta los atributos de cada entidad y ensambla los archivos de salida para Django.
+    \item \textbf{Archivos del modelo CodeT5 (Contenedor en sistema de archivos con PyTorch/Transformers):} Almacena los pesos y recursos del modelo ajustado (\textit{fine-tuned}), encargado exclusivamente de traducir los atributos de cada entidad a campos de Django ORM, sin generar claves primarias ni foráneas.
+\end{itemize}
+
+\subsubsection{Nivel 3: Diagrama de Componentes del Servicio Generador}
+\label{subsec:c4-componentes}
+
+El diagrama de componentes (Figura~\ref{fig:c4-componentes}) detalla la organización interna del contenedor \textit{Servicio generador}, evidenciando la separación de responsabilidades entre la exposición HTTP, la orquestación del flujo, el procesamiento determinístico, la inferencia con CodeT5 y la validación de resultados.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{diagramas/c4_componentes.PNG}
+    \caption{Diagrama de Componentes (Nivel 3 - Modelo C4) del \textit{Servicio generador}.}
+    \label{fig:c4-componentes}
+\end{figure}
+
+La arquitectura interna del servicio se estructura en los siguientes componentes:
+
+\begin{itemize}
+    \item \textbf{API HTTP (\texttt{app.py}, \texttt{core.py}):} Expone los \textit{endpoints} \texttt{/generate} y \texttt{/health} mediante FastAPI, valida las solicitudes entrantes, aplica límites de uso, supervisa el estado del modelo y delega la generación al orquestador.
+    \item \textbf{Orquestador (\texttt{pipeline.py}):} Coordina la secuencia de etapas de traducción, registra o informa la etapa en caso de error y retorna los archivos generados en memoria.
+    \item \textbf{Mapeo determinístico (\texttt{contract.py}, \texttt{keys.py}, \texttt{plans.py}):} Verifica el cumplimiento del contrato semántico, resuelve claves primarias y propagación de relaciones, traduce los \textit{idioms} a campos y construye la estructura principal de \texttt{models.py}.
+    \item \textbf{Proveedor de campos CodeT5 (\texttt{codet5\_fields.py}, \texttt{prompts.py}):} Construye las instrucciones (\textit{prompts}) mediante segmentación y lotes, consulta el modelo ajustado en el sistema de archivos y devuelve una línea de código de campo por atributo.
+    \item \textbf{Validador de campos (\texttt{fields\_check.py}):} Verifica que la salida devuelta por el proveedor coincida en cantidad, nombres, orden y tipo esperado con los atributos solicitados.
+    \item \textbf{Plantillas de apoyo (\texttt{idiom\_constraints.py}, \texttt{idiom\_sequences.py}):} Incorpora los módulos complementarios de soporte asociados a claves foráneas compuestas e identificadores secuenciales que acompañan a \texttt{models.py}.
+\end{itemize}

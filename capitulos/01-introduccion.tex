@@ -110,3 +110,13 @@ Con el fin de delimitar los objetivos de la investigación, se establecen las si
     \item \textbf{Viabilidad con recursos locales:} La inferencia se ejecuta localmente en CPU; el ajuste fino se realizó en la capa gratuita de Google Colab (GPU T4), por lo que no se incurrió en costos directos de infraestructura
     \item \textbf{Escalabilidad futura:} Sienta las bases arquitectónicas para futuras expansiones, tales como la integración con otros frameworks o la migración de la infraestructura a entornos productivos distribuidos.
 \end{itemize}
+
+\subsection{Justificación Social}
+\label{subsec:justificacion-social}
+
+Django es uno de los \textit{frameworks} web más utilizados en Python \parencite{psf2022pythonsurvey}, y los desarrolladores que lo emplean reescriben a mano los modelos a partir de los diagramas de diseño (sección~\ref{sec:planteamiento-problema}). El módulo propuesto evita esa tarea manual para los diagramas expresables en \textit{Idioms}. Los beneficiarios directos son los estudiantes y docentes que modelan con el diagramador basado en \textit{Idioms} \parencite{huayllas2026diagramador} y desean obtener modelos de Django a partir de sus diseños, y los desarrolladores que parten de un diseño conceptual con ese lenguaje. % AJUSTAR los beneficiarios segun el uso real de la herramienta.
+
+\subsection{Justificación Académica}
+\label{subsec:justificacion-academica}
+
+El trabajo extiende la línea de los \textit{Idioms} \parencite{flores2006idioms} hacia la generación de código para un ORM, y aporta cuatro resultados documentados: la correspondencia entre los seis \textit{Idioms} y las construcciones de Django ORM (Tabla~\ref{tab:correspondencia-reglas}); una comparación experimental entre un modelo \textit{CodeT5} ajustado y una tabla determinista de tipos, con intervalos de confianza de Wilson y sin ventaja medible del modelo en tipos canónicos (Tabla~\ref{tab:corrida-a}); componentes para claves foráneas compuestas y secuencias consecutivas en PostgreSQL, con sus límites medidos; y el registro de una limitación de Django al migrar claves primarias compuestas que incluyen claves foráneas (sección~\ref{subsec:hallazgo-migraciones-orm}).
