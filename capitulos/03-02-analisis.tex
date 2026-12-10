@@ -127,10 +127,10 @@ RF8 & Exponer la generación mediante un servicio HTTP y un cliente integrado al
 \textbf{ID} & \textbf{Requerimiento} & \textbf{Criterio de verificación} & \textbf{Objetivo} \\
 \hline
 RNF1 & Compatibilidad con \texttt{Python} 3.12, Django 6.1.3 y \texttt{PostgreSQL} 16.2. & Pruebas de integración y migración contra PostgreSQL & OE5 \\
-RNF2 & Exactitud del código generado para los atributos. & Coincidencia exacta de la línea de campo (Tabla~\ref{tab:corrida-a}) & OE3 \\
+RNF2 & Exactitud del código generado para los atributos. & Coincidencia exacta de la línea de campo (Tabla~\ref{tab:corrida-a-dominio-real}) & OE3 \\
 RNF3 & Verificabilidad de la capa determinista. & Pruebas unitarias y cobertura de líneas y ramas & OE4, OE5 \\
-RNF4 & Tiempo de generación acotado. & Tiempo de generación medido (Tabla~\ref{tab:corrida-a}) & OE3 \\
-RNF5 & El modelo de lenguaje no se ejecuta en el navegador, por su tamaño. & Servicio \textit{backend} independiente (sección~\ref{sec:arquitectura-integracion}) & OE2 \\
+RNF4 & Tiempo de generación acotado. & Tiempo de generación medido (Tabla~\ref{tab:corrida-a-dominio-real}) & OE3 \\
+RNF5 & El modelo de lenguaje no se ejecuta en el navegador, por su tamaño. & Servicio \textit{backend} independiente (sección~\ref{sec:tercer-prototipo}) & OE2 \\
 RNF6 & El código generado debe poder migrarse en PostgreSQL. & \texttt{makemigrations} y \texttt{migrate} sin error (sección~\ref{subsec:hallazgo-migraciones-orm}) & OE5 \\
 \hline
 \end{tabular}
