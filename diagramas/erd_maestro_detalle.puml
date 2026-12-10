@@ -1,5 +1,5 @@
 @startuml
-skinparam roundcorner 15
+skinparam roundcorner 12
 skinparam linetype ortho
 skinparam shadowing false
 skinparam class {
@@ -7,16 +7,16 @@ skinparam class {
     BorderColor black
     ArrowColor black
 }
-
 hide circle
 hide empty members
 
-entity "N" as N
-
-entity "M" as M {
-    # M_ID
+entity "Factura" as Factura {
+    # factura_id
 }
 
-N }|-- M : "detalla  \n es detallado  "
+entity "DetalleFactura" as DetalleFactura {
+    # detalle_id
+}
 
+Factura --|{ DetalleFactura : "agrupa detalle   \ndetalla a"
 @enduml

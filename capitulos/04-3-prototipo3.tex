@@ -7,7 +7,7 @@ Como etapa final del desarrollo, el motor de traducción híbrido se integró di
 \subsection{Arquitectura de integración y servicio HTTP}
 \label{subsec:p3-arquitectura-servicio}
 
-Debido a que el generador requiere Python, PyTorch y un modelo de lenguaje de gran tamaño (aproximadamente 800 MB), su ejecución directa en el navegador web resulta inviable. Por esta razón, se diseñó e implementó una arquitectura de servicios desacoplada:
+Debido a que el generador requiere Python, PyTorch y el modelo CodeT5-base (~220 millones de parámetros, ~850 MB en disco), su ejecución directa en el navegador web resulta inviable. Por esta razón, se diseñó e implementó una arquitectura de servicios desacoplada:
 \begin{itemize}
     \item \textbf{Servicio Backend (FastAPI):} Expone un servicio HTTP persistente que mantiene el modelo CodeT5 cargado en memoria. Proporciona el endpoint principal \texttt{POST /generate} para procesar las solicitudes y un endpoint de control \texttt{GET /health} para verificar el estado de disponibilidad del modelo.
     \item \textbf{Cliente TypeScript (\texttt{djangoGeneratorClient.ts}):} Componente modular encargado de encapsular la comunicación HTTP, tipar estrictamente los contratos de datos y gestionar tiempos de espera y cancelación de peticiones sin depender de la interfaz de usuario.
@@ -16,7 +16,27 @@ Debido a que el generador requiere Python, PyTorch y un modelo de lenguaje de gr
 \subsection{Optimización del rendimiento de inferencia}
 \label{subsec:p3-optimizacion}
 
-Durante las pruebas de integración en entornos de procesamiento con CPU, se evaluaron estrategias para reducir la latencia del modelo CodeT5. Al implementar procesamiento por lotes (\textit{batching}) de 8 a 16 elementos y búsqueda voraz (\textit{greedy search} con num\_beams = 1), se logró acelerar la inferencia entre 3 y 6,5 veces en comparación con la estrategia secuencial con haces, manteniendo un 100\% de precisión (\textit{Exact Match}) en conjuntos de prueba fuera de distribución (OOD).
+Para verificar el efecto de la decodificación voraz (\texttt{num\_beams=1}) y el procesamiento por lotes (\texttt{batch\_size=8}) frente a la configuración secuencial con búsqueda por haz (\texttt{num\_beams=4}, \texttt{batch\_size=1}), se ejecutó \texttt{bench\_generate.py} con 5 repeticiones (más calentamiento previo) sobre \texttt{input/semantic2.json} (8 entidades con atributos), con el modelo ya cargado en memoria (tiempo de carga: $3{,}73\,\mathrm{s}$) y 4 hilos en \texttt{PyTorch}. Todas las variantes produjeron exactamente los mismos resultados que la línea base (\texttt{8/8} entidades coincidentes).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Latencia y factor de aceleración por estrategia de inferencia sobre \texttt{semantic2.json} (8 entidades, 5 repeticiones en CPU, 4 hilos).}
+\label{tab:rendimiento-bench-generate}
+\begin{tabular}{p{0.27\textwidth}p{0.08\textwidth}p{0.08\textwidth}p{0.10\textwidth}p{0.13\textwidth}p{0.09\textwidth}p{0.15\textwidth}}
+\hline
+\textbf{Estrategia} & \textbf{Batch} & \textbf{Beams} & \textbf{Entid.} & \textbf{Media (s)} & \textbf{DE (s)} & \textbf{Aceleración} \\
+\hline
+Secuencial (base) & 1 & 4 & 8 & $11{,}97$ & $0{,}77$ & $1{,}00\times$ (med. $1{,}00\times$) \\
+Secuencial voraz & 1 & 1 & 8 & $7{,}68$ & $0{,}29$ & $1{,}56\times$ (med. $1{,}52\times$) \\
+Lote 8 / 4 haces & 8 & 4 & 8 & $6{,}47$ & $3{,}73$ & $1{,}85\times$ (med. $2{,}47\times$) \\
+Lote 8 / voraz & 8 & 1 & 8 & $2{,}44$ & $0{,}13$ & $4{,}90\times$ (med. $4{,}80\times$) \\
+\hline
+\end{tabular}
+\end{table}
+
+La combinación de lotes de tamaño 8 y decodificación voraz redujo la latencia de $11{,}97\,\mathrm{s}$ a $2{,}44\,\mathrm{s}$ en media ($4{,}90\times$; mediana de $11{,}62\,\mathrm{s}$ a $2{,}42\,\mathrm{s}$, $4{,}80\times$) sobre un diagrama de 8 entidades en CPU, sin alterar las salidas generadas. Se observa también mayor variabilidad en el lote con 4 haces ($\mathrm{DE} = 3{,}73\,\mathrm{s}$), atribuible a la contención de hilos y memoria en ejecución local sobre CPU.
 
 \subsection{Flujo de integración en la interfaz de usuario}
 \label{subsec:p3-flujo-ui}
@@ -33,26 +53,112 @@ La interacción del usuario con el sistema de generación sigue un pipeline estr
 \subsection{Manejo de errores y consideraciones futuras}
 \label{subsec:p3-manejo-errores}
 
-El flujo contempla un robusto tratamiento de errores tanto en la interpretación sintáctica como en la comunicación de red, reportando las incidencias directamente a la interfaz de usuario para su depuración. Como mejora futura derivada de la fase de pruebas, se propone integrar de forma nativa la consulta al endpoint de salud del modelo (\texttt{/health}) para deshabilitar temporalmente el botón de generación o mostrar un indicador visual de carga mientras CodeT5 se encuentra inicializando, evitando que el usuario interprete una indisponibilidad temporal como un fallo definitivo del sistema.
+El cliente HTTP del generador implementa una tipificación explícita de fallos mediante la clase \texttt{DjangoGenerationError} y el mapeo de respuestas en \texttt{mapError}, clasificando las incidencias por categoría (\texttt{GeneratorErrorKind}), etapa del \textit{pipeline} (\texttt{contract}, \texttt{keys}, \texttt{plans} o \texttt{fields}) y mensajes detallados para su presentación en la interfaz de usuario. Asimismo, se corrigió la opción de respaldo en la llamada de generación (\texttt{fallbackToTable: options.fallbackToTable}) para permitir el reintento automático mediante la tabla de tipos cuando el modelo CodeT5 no se encuentra disponible. La Tabla~\ref{tab:escenarios-error-434} resume los escenarios contemplados y verificados en el cliente.
 
-\section{Validación en un Entorno Real: Caso de Estudio del Sistema de Admisiones}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Escenarios de error tipificados y verificados en el cliente HTTP del generador.}
+\label{tab:escenarios-error-434}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash}p{0.23\textwidth}
+  >{\raggedright\arraybackslash}p{0.23\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\textbf{Escenario} & \textbf{Código / Tipo} & \textbf{Comportamiento implementado} \\ \hline
+Diagrama vacío o inválido & HTTP \texttt{422} (\texttt{invalid\_diagram}) & Se captura el detalle y la etapa del error cuando el modelo no cumple el contrato o carece de entidades/claves válidas. \\
+Servicio caído o sin red & Error de conexión / \textit{timeout} (\texttt{network}, \texttt{timeout}) & Se aborta al superar \texttt{timeoutMs} o ante fallo de red, informando la imposibilidad de conectar con el servicio. \\
+Modelo no disponible & HTTP \texttt{503} (\texttt{model\_unavailable}) & Informa el estado del modelo (\texttt{modelState}); si \texttt{fallbackToTable} está activo, reintenta con \texttt{attributes='table'} y añade una advertencia. \\
+Carga demasiado grande & HTTP \texttt{413} (\texttt{too\_large}) & Rechaza solicitudes que exceden el tamaño o cantidad de entidades permitidas (\texttt{body\_too\_large} / \texttt{too\_many\_entities}). \\
+Petición o respuesta inválida & HTTP \texttt{400} / \texttt{5xx} (\texttt{bad\_request}, \texttt{server}, \texttt{invalid\_response}) & Reporta errores de formato de solicitud, fallos internos del servidor o respuestas JSON no conformes al esquema esperado. \\ \hline
+\end{tabularx}
+\end{table}
+
+Como mejora futura en la capa de interfaz, dado que el cliente ya dispone de la función \texttt{fetchGeneratorHealth} para consultar el \textit{endpoint} \texttt{GET /health} (distinguiendo los estados \texttt{loading}, \texttt{ready}, \texttt{failed} y \texttt{disabled}), se plantea vincular directamente dicha consulta al botón de generación para deshabilitarlo temporalmente o mostrar un indicador de carga mientras CodeT5 completa su inicialización.
+
+\chapter{PRUEBAS Y VALIDACIÓN}
+\label{sec:pruebas-verificacion}
+
+El 6 de diciembre de 2026 se ejecutó la suite completa de pruebas en Windows con Python 3.12.10, \texttt{pytest} 9.2.0, \texttt{pytest-cov} 7.1.0, \texttt{Django} 6.1.3 y \texttt{PostgreSQL} 16.2. Desde la raíz del repositorio, el comando \texttt{pytest -q} registró 193 pruebas aprobadas, 1 advertencia y 4 subpruebas aprobadas en $60{,}07\,\mathrm{s}$: 128 pruebas unitarias en \texttt{deterministic\_layer/tests/} (15 de contrato, 8 de comprobación de campos, 15 de claves, 16 de orquestador, 32 de planes, 8 de \textit{prompts} y 34 de ramas de error y línea de comandos), 28 pruebas de integración en \texttt{deterministic\_layer/tests\_db/} (8 de restricción compuesta, 5 de identificador secuencial, 4 sobre la limitación de migración inicial y 11 de patrones \textit{is-a}, reflexivo histórico y reflexivo), 30 pruebas del servicio en \texttt{tests\_service/} (8 en \texttt{test\_app.py} y 22 en \texttt{test\_core.py}) y 7 pruebas en \texttt{exp\_c4\_10/tests/}. En el cliente, la ejecución de \texttt{cd apps/web \&\& npx vitest run} arrojó 34 archivos, 334 pruebas y 0 fallos (incluido el diagramador preexistente), de las cuales 20 correspondieron a \texttt{djangoGenerator.test.ts} de este trabajo.
+
+Al iniciar la revisión, 7 de 125 pruebas previas fallaron por desactualización frente a decisiones ya presentes en el código: 3 de claves en \textit{historic\_reflexive} y \textit{receta} (un identificador entero se trató como clave automática), 1 de \textit{mixin} (\texttt{pk\_manual\_no\_usa\_el\_mixin}, opuesta a \texttt{test\_consulta\_con\_identifiers\_int}), 2 de \texttt{to\_model} (resolución con \texttt{app\_label} y \texttt{split(".")[-1]} en la plantilla) y 1 de \textit{reflexive} (máximo de 1 rol en el contrato). Se actualizaron esas 7 pruebas y se agregaron 34 pruebas nuevas sin modificar el código de producción.
+
+La cobertura de líneas y de ramas de la capa determinística se midió con \texttt{pytest deterministic\_layer/tests --cov=deterministic\_layer/deterministic --cov-branch --cov-report=term-missing}, alcanzando 99 \% global (677 sentencias, 3 sin cubrir en \texttt{sys.exit(main(...))} bajo \texttt{\_\_name\_\_ == "\_\_main\_\_"}; 280 ramas, con 1 rama parcial en \texttt{contract.py}, transición $164 \to 168$), frente al 81 \% de cobertura de líneas previo al incremento de pruebas. No se midió la cobertura del servicio ni del cliente.
+
+Las pruebas de integración crearon aplicaciones \texttt{Django} a partir de la capa determinística, ejecutaron \texttt{makemigrations} y \texttt{migrate} sobre bases temporales en \texttt{PostgreSQL} 16.2 (creadas y eliminadas en cada corrida) y consultaron el catálogo del sistema. Se verificó la existencia de \texttt{CompositeForeignKeyConstraint} en \texttt{pg\_constraint} (3 columnas, \texttt{confdeltype = 'c'}, \texttt{MATCH SIMPLE}), el rechazo de claves foráneas inexistentes o parciales, el borrado en cascada mediante \texttt{SQL} directo y el comportamiento de \texttt{SequentialIdMixin} con secuencia 1, 2 y 3, contador global, conservación de identificadores explícitos o actualizaciones y 80 identificadores distintos en 8 hilos con 10 inserciones por conexión (véase el Anexo~\ref{anx:evidencia-pruebas}).
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre patrones de \textit{Idioms}, reglas verificadas y pruebas.}
+\label{tab:idioms-pruebas}
+\begin{tabular}{p{0.20\textwidth}p{0.34\textwidth}p{0.42\textwidth}}
+\hline
+\textbf{Patrón (\textit{Idiom})} & \textbf{Regla verificada} & \textbf{Pruebas unitarias y contra \texttt{PostgreSQL}} \\
+\hline
+\textit{Classification} & Clave foránea anulable con \texttt{SET\_NULL}; hacia clave primaria compuesta con columnas anulables y restricción & \texttt{test\_classification\_nullable\_en\_from}; en \texttt{PostgreSQL}: \texttt{SET NULL} sobre columnas y rechazo de destino inexistente \\
+\textit{Master-detail} & Clave primaria del padre dentro de la clave primaria del hijo con \texttt{CASCADE} & \texttt{test\_master\_detail\_padre\_simple}; en \texttt{PostgreSQL}: \texttt{CASCADE} aplicado por la base de datos \\
+\textit{Composition} & Regla equivalente a \textit{master-detail} con roles & \texttt{test\_composition}; en \texttt{PostgreSQL}: clave foránea compuesta de 3 columnas \\
+\textit{Is-a} & \texttt{OneToOneField(primary\_key=True)} & \texttt{test\_is\_a\_one\_to\_one\_pk}; en \texttt{PostgreSQL}: misma clave que supertipo, un subtipo por clave y borrado en cadena \\
+\textit{Historic-reflexive} & Dos claves foráneas (una por rol) dentro de la clave primaria & \texttt{test\_historic\_reflexive} y variante \textit{sequence}; en \texttt{PostgreSQL}: par repetido con distinto identificador, rechazo de rol inexistente y 2 claves foráneas a la misma tabla \\
+\textit{Reflexive} & Clave foránea a la misma tabla, anulable con \texttt{SET\_NULL}, máximo 1 rol, sin soporte sobre clave primaria compuesta & 3 pruebas de \textit{Reflexive} y 2 de error; en \texttt{PostgreSQL}: jerarquía, \texttt{SET NULL} y rechazo de padre inexistente \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Limitaciones de las pruebas}
+Se registraron las siguientes limitaciones en la verificación:
+\begin{itemize}
+    \item \texttt{MATCH SIMPLE} en \texttt{PostgreSQL} 16.2 no valida una clave foránea compuesta cuando alguna columna es \texttt{NULL}; una prueba verificó que con \texttt{id\_raiz = NULL} e \texttt{id\_a = 777} (inexistente) se aceptó la inserción en el caso de \textit{classification} hacia clave primaria compuesta.
+    \item La restricción se definió como \texttt{DEFERRABLE INITIALLY DEFERRED}, por lo que dentro de una transacción externa el error se produjo al confirmar (\texttt{COMMIT}) y no en la inserción.
+    \item La prueba de concurrencia empleó 8 hilos con 10 inserciones cada uno y no representó carga de producción.
+    \item Las pruebas de integración se ejecutaron solo en \texttt{PostgreSQL} 16.2 y no en \texttt{SQLite}, dado que este último no reproduce el mismo comportamiento.
+    \item La cobertura se limitó a la capa determinística; no se evaluó la sensibilidad de las pruebas mediante mutaciones o alteraciones de plantillas en el entorno del autor.
+\end{itemize}
+
+
+\section{Caso de Estudio: Esquema del Sistema de Admisiones Universitario}
 \label{sec:caso-estudio-real}
 
-Con el propósito de evaluar la escalabilidad, precisión y robustez de la arquitectura híbrida desarrollada en un entorno de producción real, se llevó a cabo un caso de estudio institucional utilizando el esquema conceptual de un sistema de admisiones universitario original (proveniente de un archivo de modelado \texttt{.dbs}). 
+Con el propósito de evaluar el módulo sobre un esquema preexistente de mayor tamaño que los casos de prueba sintéticos, se realizó un caso de estudio con el esquema conceptual de un sistema de admisiones universitario, contenido en un archivo de modelado \texttt{.dbs}. El esquema no fue sometido a modificaciones para el estudio, y los modelos generados no se desplegaron en un sistema en operación; la evaluación se limitó a las métricas definidas en la sección~\ref{subsec:caso-estudio-metricas}.
 
-Este escenario representa una prueba de alta complejidad, dado que el dominio incluye múltiples entidades interconectadas, claves primarias compuestas con dependencias foráneas, transiciones históricas reflexivas y restricciones personalizadas.
+El dominio incluye entidades interconectadas, claves primarias compuestas con dependencias foráneas, transiciones históricas reflexivas y restricciones personalizadas.
 
-\subsection{Descripción del Esquema de Origen y Replicación}
-El sistema institucional procesado comprende un total de 16 entidades relacionales estructuradas, destacando patrones avanzados modelados mediante \textit{Idioms}:
+\subsection{Descripción del esquema de origen}
+\label{subsec:caso-estudio-esquema}
+
+El esquema comprende 18 entidades. La tabla~\ref{tab:caso-estudio-idioms} indica el número de relaciones por \textit{Idiom}, contadas en el \texttt{models.py} generado.
+
+\begin{table}[htbp]
+\centering
+\caption{Relaciones del caso de estudio por \textit{Idiom}.}
+\label{tab:caso-estudio-idioms}
+\begin{tabular}{lcc}
+\hline
+\textit{Idiom} & Relaciones & Con clave compuesta referenciada \\
+\hline
+Clasificación & 18 & 2 \\
+Maestro-detalle & 1 & 0 \\
+Reflexivo histórico & 2 & 0 \\
+Composición & 0 & 0 \\
+Reflexivo & 0 & 0 \\
+Es-un (\textit{is-a}) & 0 & 0 \\
+\hline
+Total & 21 & 2 \\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/captura_1_dbSchema.PNG}
+    \includegraphics[width=0.95\textwidth]{diagramas/captura_1_dbSchema.PNG}
     \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema institucional universitario.}
     \label{fig:esquema-dbs-original}
 \end{figure}
 
-Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor híbrido procesó el contrato semántico y generó de manera totalmente automatizada el archivo \texttt{models.py} correspondiente.
+Tras replicar el modelo en el diagramador basado en \textit{Idioms} (Figura~\ref{fig:diagrama-herramienta}), el motor híbrido procesó el contrato semántico y generó \texttt{models.py} sin intervención manual. La migración inicial sí requirió ajuste manual, por una limitación del orden de las operaciones cuando una clave primaria compuesta incluye una clave foránea y otro modelo la referencia (sección~\ref{subsec:hallazgo-migraciones-orm}).
 
 \begin{figure}[htbp]
     \centering
@@ -61,10 +167,24 @@ Tras replicar el modelo en el diagramador basado en \textit{Idioms}, el motor h�
     \label{fig:diagrama-herramienta}
 \end{figure}
 
-\subsection{Código Django ORM Generado por la Herramienta}
-Como resultado del proceso de traducción automática, la herramienta generó la siguiente estructura de persistencia en Django ORM:
+\subsection{Métricas de evaluación}
+\label{subsec:caso-estudio-metricas}
 
-\begin{lstlisting}[caption={Extracto principal del código \texttt{models.py} generado automáticamente para el caso de estudio}, label={anx:codigo-caso-estudio}]
+Se definieron seis métricas, calculadas sobre el esquema completo:
+
+\begin{enumerate}
+    \item \textbf{Cobertura de entidades:} entidades del esquema para las que se generó un modelo, dividido entre el total de entidades (18).
+    \item \textbf{Cobertura de relaciones por \textit{Idiom}:} relaciones del modelo semántico emitidas en \texttt{models.py} con el campo y la clave que prescribe la tabla de mapeo (sección~\ref{tab:reglas-6-idioms}), dividido entre las relaciones del modelo semántico, para cada \textit{Idiom}.
+    \item \textbf{Aplicación de migraciones:} resultado binario de \texttt{makemigrations} y \texttt{migrate} sobre PostgreSQL, sin error.
+    \item \textbf{Correspondencia estructural:} número de tablas, columnas, claves primarias y claves foráneas de la base de datos creada, comparado con el esperado según \texttt{models.py} y con el esquema de origen.
+    \item \textbf{Intervención manual:} número de ajustes manuales, en \texttt{models.py} y en la migración, necesarios para cumplir las métricas~3 y~4.
+\end{enumerate}
+
+\subsection{Código Django ORM generado}
+\label{subsec:caso-estudio-codigo}
+La herramienta generó el \texttt{models.py} del Listado~\ref{anx:codigo-caso-estudio} para el esquema replicado:
+
+\begin{lstlisting}[caption={Código \texttt{models.py} generado para el caso de estudio (18 modelos)}, label={anx:codigo-caso-estudio}]
 from django.db import models
 from .idiom_constraints import CompositeForeignKeyConstraint
 from .idiom_sequences import SequentialIdMixin
@@ -88,14 +208,26 @@ class Razon_anulacion(SequentialIdMixin, models.Model):
     pk = models.CompositePrimaryKey("id_razon_anulacion", "id_tipo_razon_anulacion")
 
 
-class Transicion_tipo_estudiante_admision(SequentialIdMixin, models.Model):
-    sequential_field = "id_transicion_tipo_estudiante_admision"
 
-    pk = models.CompositePrimaryKey("id_transicion_tipo_estudiante_admision", "anterior", "siguiente")
-    id_transicion_tipo_estudiante_admision = models.IntegerField()
-    anterior = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive19_0")
-    siguiente = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive19_1")
+class Tipo_modalidad_admision(models.Model):
+    id_tipo_modalidad_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
     activo = models.BooleanField(default=False)
+
+
+class Modalidad_admision(models.Model):
+    id_modalidad_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    id_tipo_modalidad_admision = models.ForeignKey("Tipo_modalidad_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_modalidad_admision", related_name="classification1")
+
+
+class Estudiante(models.Model):
+    id_estudiante = models.AutoField(primary_key=True)
+    codigo = models.IntegerField()
+    fecha_registro = models.DateField()
 
 
 class Admision(models.Model):
@@ -128,41 +260,277 @@ class Admision(models.Model):
                 on_delete="SET NULL",
             ),
         ]
+
+
+class Periodo_academico(models.Model):
+    id_periodo_academico = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    gestion = models.IntegerField()
+    activo = models.BooleanField(default=False)
+
+
+class Ficha_estudiante(models.Model):
+    id_ficha_estudiante = models.AutoField(primary_key=True)
+    fecha_registro = models.DateField()
+    activo = models.BooleanField(default=False)
+    numero_id = models.CharField(max_length=255)
+    extension = models.CharField(max_length=255)
+    apellido1 = models.CharField(max_length=255)
+    apellido2 = models.CharField(max_length=255)
+    nombre1 = models.CharField(max_length=255)
+    nombre2 = models.CharField(max_length=255)
+    sexo = models.CharField(max_length=255)
+    telefonos = models.CharField(max_length=255)
+    contacto = models.CharField(max_length=255)
+    id_estudiante = models.ForeignKey("Estudiante", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_estudiante", related_name="classification6")
+    id_pais = models.ForeignKey("Pais", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_pais", related_name="classification7")
+    id_municipio = models.ForeignKey("Municipio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_municipio", related_name="classification10")
+    id_unidad_educativa = models.ForeignKey("Unidad_educativa", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_unidad_educativa", related_name="classification11")
+
+
+class Pais(models.Model):
+    id_pais = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    gentilicio = models.CharField(max_length=255)
+
+
+class Tipo_unidad_educativa(models.Model):
+    id_tipo_unidad_educativa = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Unidad_educativa(models.Model):
+    id_unidad_educativa = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    id_tipo_unidad_educativa = models.ForeignKey("Tipo_unidad_educativa", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_unidad_educativa", related_name="classification8")
+    id_municipio = models.ForeignKey("Municipio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_municipio", related_name="classification9")
+
+
+class Municipio(models.Model):
+    id_municipio = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    nombre_corto = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Tipo_estudiante_admision(models.Model):
+    id_tipo_estudiante_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Transicion_tipo_estudiante_admision(SequentialIdMixin, models.Model):
+    sequential_field = "id_transicion_tipo_estudiante_admision"
+
+    pk = models.CompositePrimaryKey("id_transicion_tipo_estudiante_admision", "anterior", "siguiente")
+    id_transicion_tipo_estudiante_admision = models.IntegerField()
+    anterior = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive19_0")
+    siguiente = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive19_1")
+    activo = models.BooleanField(default=False)
+
+
+class Admision_periodo(models.Model):
+    id_admision_periodo = models.AutoField(primary_key=True)
+    fecha = models.DateField()
+    documento_respaldo = models.CharField(max_length=255)
+    fecha_anulacion = models.DateField()
+    id_tipo_estudiante_admision = models.ForeignKey("Tipo_estudiante_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_estudiante_admision", related_name="classification12")
+    id_periodo_academico = models.ForeignKey("Periodo_academico", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_periodo_academico", related_name="classification14")
+    id_plan_estudio = models.ForeignKey("Plan_estudio", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_plan_estudio", related_name="classification15")
+    id_admision = models.ForeignKey("Admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_admision", related_name="classification16")
+    id_razon_anulacion = models.IntegerField(null=True, blank=True)
+    id_tipo_razon_anulacion = models.IntegerField(null=True, blank=True)
+    razon_anulacion = models.ForeignObject(
+        "Razon_anulacion",
+        on_delete=models.SET_NULL,
+        from_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+        to_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+        related_name="classification17",
+        null=True,
+        blank=True,
+    )
+    id_tipo_estado_admision = models.ForeignKey("Tipo_estado_admision", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_estado_admision", related_name="classification18")
+
+    class Meta:
+        constraints = [
+            CompositeForeignKeyConstraint(
+                name="fk_admision_periodo_razon_anulacion",
+                fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+                to_model="Razon_anulacion",
+                to_fields=["id_razon_anulacion", "id_tipo_razon_anulacion"],
+                on_delete="SET NULL",
+            ),
+        ]
+
+
+class Plan_estudio(models.Model):
+    id_plan_estudio = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    version = models.IntegerField()
+    nombre_corto = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    carga_horaria = models.IntegerField()
+    creditos = models.IntegerField()
+    grupos_practicos = models.BooleanField(default=False)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    observaciones = models.CharField(max_length=255)
+    documento = models.CharField(max_length=255)
+
+
+class Tipo_estado_admision(models.Model):
+    id_tipo_estado_admision = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
+
+class Transicion_estado_admision(SequentialIdMixin, models.Model):
+    sequential_field = "id_transicion_estado_admision"
+
+    pk = models.CompositePrimaryKey("id_transicion_estado_admision", "anterior", "siguiente")
+    id_transicion_estado_admision = models.IntegerField()
+    anterior = models.ForeignKey("Tipo_estado_admision", on_delete=models.CASCADE, db_column="anterior", related_name="historic_reflexive20_0")
+    siguiente = models.ForeignKey("Tipo_estado_admision", on_delete=models.CASCADE, db_column="siguiente", related_name="historic_reflexive20_1")
+    activo = models.BooleanField(default=False)
 \end{lstlisting}
 
-\subsection{Hallazgo Técnico y Desafíos en la Gestión de Migraciones ORM}
-Durante el proceso de validación e integración en el entorno real, se identificó un desafío técnico colateral concerniente al comportamiento interno del generador de esquemas de Django al operar con claves primarias compuestas (\textit{CompositePrimaryKey}) combinadas con relaciones foráneas.
+\paragraph{Observaciones sobre el código generado en el Listado~\ref{anx:codigo-caso-estudio}}
+El listado refleja el comportamiento de las reglas actuales del prototipo sobre el diagrama de entrada, sin modificarlo. Contiene 21 relaciones: 1 de maestro-detalle (\texttt{master\_detail0}), 18 de clasificación (\texttt{classification1} a \texttt{classification18}, de las cuales dos se emitieron como \texttt{ForeignObject} con \texttt{CompositeForeignKeyConstraint}) y 2 reflexivas históricas (\texttt{historic\_reflexive19} y \texttt{historic\_reflexive20}). Los índices de los \texttt{related\_name} son consecutivos de 0 a 20, sin omisiones.
 
-\paragraph{El Conflicto entre \texttt{CreateModel} y \texttt{AddField}}
-Al ejecutar la instrucción de generación de migraciones (\textit{makemigrations}), el ORM construía una operación inicial de tipo \textit{CreateModel} que intentaba referenciar una clave foránea antes de que el campo respectivo formara parte oficial de la estructura del modelo, difiriendo su inclusión mediante una instrucción posterior de tipo \textit{AddField}. Esta asincronía estructural derivaba en una excepción de resolución de campos (\textit{FieldDoesNotExist}) al momento de aplicar los cambios en la base de datos (\textit{migrate}):
+Se identificaron tres diferencias respecto al esquema de origen que no impidieron aplicar las migraciones: \texttt{fecha\_anulacion} se generó sin \texttt{null=True}, porque el esquema actual no captura la nulabilidad por atributo; los campos de texto se emitieron con longitud fija (\texttt{CharField(max\_length=255)}), porque no se propagan longitudes de origen; y los \texttt{related\_name} se generaron automáticamente a partir del \textit{Idiom} y de un índice, al no especificarse un rol semántico. Estas condiciones corresponden a las limitaciones descritas en la sección de alcance y limitaciones. La tabla~\ref{tab:correspondencia-entidad-modelo} relaciona cada entidad con su modelo y con el patrón generado.
+
+\begingroup
+\def\_{\textunderscore\allowbreak}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre las entidades del sistema de admisiones y los modelos generados en Django ORM (\texttt{models.py}).}
+\label{tab:correspondencia-entidad-modelo}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash\ttfamily}p{0.31\textwidth}
+  >{\raggedright\arraybackslash\ttfamily}p{0.29\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\normalfont\textbf{Entidad de origen} & \normalfont\textbf{Modelo en Django} & \textbf{Patrón / Mecanismo generado} \\ \hline
+tipo\_razon\_anulacion & Tipo\_razon\_anulacion & Catálogo / \texttt{AutoField} PK \\
+razon\_anulacion & Razon\_anulacion & Maestro-Detalle + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\
+tipo\_modalidad\_admision & Tipo\_modalidad\_admision & Catálogo / \texttt{AutoField} PK \\
+modalidad\_admision & Modalidad\_admision & Clasificación (\texttt{ForeignKey}) \\
+estudiante & Estudiante & Entidad base / \texttt{AutoField} PK \\
+admision & Admision & Clasificaciones + \texttt{ForeignObject} + \texttt{CompositeForeignKeyConstraint} \\
+periodo\_academico & Periodo\_academico & Entidad base / \texttt{AutoField} PK \\
+ficha\_estudiante & Ficha\_estudiante & Clasificaciones múltiples (\texttt{ForeignKey}) \\
+pais & Pais & Catálogo / \texttt{AutoField} PK \\
+tipo\_unidad\_educativa & Tipo\_unidad\_educativa & Catálogo / \texttt{AutoField} PK \\
+unidad\_educativa & Unidad\_educativa & Clasificaciones (\texttt{ForeignKey}) \\
+municipio & Municipio & Catálogo / \texttt{AutoField} PK \\
+tipo\_estudiante\_admision & Tipo\_estudiante\_admision & Catálogo / \texttt{AutoField} PK \\
+transicion\_tipo\_estudiante\_admision & Transicion\_tipo\_estudiante\_admision & Reflexivo histórico + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\
+admision\_periodo & Admision\_periodo & Clasificaciones + \texttt{ForeignObject} + \texttt{CompositeForeignKeyConstraint} \\
+plan\_estudio & Plan\_estudio & Entidad base / \texttt{AutoField} PK \\
+tipo\_estado\_admision & Tipo\_estado\_admision & Catálogo / \texttt{AutoField} PK \\
+transicion\_estado\_admision & Transicion\_estado\_admision & Reflexivo histórico + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} \\ \hline
+\end{tabularx}
+\end{table}
+\endgroup
+
+\subsection{Limitación: Orden de las Operaciones en la Migración Inicial}
+\label{subsec:hallazgo-migraciones-orm}
+
+Durante la validación del caso de estudio del sistema de admisiones (18 entidades en la aplicación \texttt{admisiones}, ejecutada sobre PostgreSQL), se identificó una limitación al aplicar la migración inicial generada por Django a partir del \texttt{models.py} producido.
+En la ejecución observada con Django 6.1.3, la aplicación de migraciones falló con la excepción \texttt{FieldDoesNotExist}:
+
 \begin{quote}
-    \textit{``Razon\_anulacion has no field named 'id\_tipo\_razon\_anulacion'''}
+    \texttt{Razon\_anulacion has no field named 'id\_tipo\_razon\_anulacion'}
 \end{quote}
 
-\paragraph{Análisis Metodológico}
-Es importante destacar que este obstáculo no constituyó una deficiencia lógica en la herramienta de traducción ni en el diseño del modelo conceptual, sino una limitación operativa del framework ante estructuras relacionales anidadas complejas. Como solución arquitectónica para asegurar la atomicidad del esquema, se estructuraron de manera explícita los campos relacionales dentro de la operación \textit{CreateModel} inicial, garantizando una ejecución fluida y sin errores.
+\paragraph{Causa técnica y reproducción aislada}
+En la migración generada, la operación \texttt{CreateModel} de \texttt{Razon\_anulacion} definía una \texttt{CompositePrimaryKey} sobre los campos \texttt{id\_razon\_anulacion} e \texttt{id\_tipo \_razon\_anulacion}, pero el segundo campo ---correspondiente a una clave foránea--- no figuraba dentro de dicha operación inicial. Django emitía su incorporación más adelante mediante una operación \texttt{AddField} ubicada después de crear \texttt{Admision} y \texttt{Admision\_periodo}, modelos que referencian a \texttt{Razon\_anulacion}. Como resultado, la migración intentaba resolver una clave primaria compuesta sobre un campo aún inexistente. Se infiere que el optimizador de migraciones de Django no reincorporó ese \texttt{AddField} al \texttt{CreateModel} debido a la operación intermedia que referencia al modelo, aunque esta hipótesis no se verificó directamente en el código fuente de Django.
 
-\subsection{Verificación Final de Integridad y Esquema en Base de Datos}
-Tras superar los ajustes de orden en las operaciones de migración, se ejecutó con éxito la actualización del esquema sobre el motor de base de datos relacional PostgreSQL:
+Para aislar el comportamiento del generador de código frente al comportamiento del \textit{framework}, se reprodujo el escenario con tres modelos escritos manualmente: un modelo padre, un modelo con clave primaria compuesta que incluye una clave foránea hacia el padre y un tercer modelo con un \texttt{ForeignObject} hacia el segundo. Al eliminar el tercer modelo o renombrar el padre para alterar su orden alfabético, la migración se aplicó sin error. Este comportamiento coincide con el reporte \texttt{\#37337} del sistema de incidencias de Django, cerrado como \textit{worksforme}. % VERIFICAR el estado del ticket antes de entregar.
 
-Finalmente, la inspección visual del esquema resultante en la base de datos permitió confirmar que las claves primarias compuestas, los campos foráneos personalizados y las restricciones relacionales complejas se estructuraron de manera idéntica al diseño conceptual de origen.
+\paragraph{Intervención en la migración y alcance de la limitación}
+Para continuar con la validación en el entorno de pruebas sobre PostgreSQL (con la migración ajustada en Django 6.0.6 para la aplicación \texttt{admisiones}), la migración inicial se modificó manualmente en tres puntos específicos, sin alterar el resto del archivo:
+
+\begin{enumerate}
+    \item Se desplazó la creación de \texttt{Tipo\_razon\_anulacion} antes de la creación de \texttt{Razon\_anulacion}.
+    \item Se incorporó el campo de clave foránea \texttt{id\_tipo\_razon\_anulacion} dentro de la operación \texttt{CreateModel} de \texttt{Razon\_anulacion}.
+    \item Se eliminó la operación \texttt{AddField} redundante posterior.
+\end{enumerate}
+
+Tras estos ajustes, la migración se aplicó sin errores. En consecuencia, el generador produce un archivo \texttt{models.py} válido, pero la migración inicial generada por Django puede requerir ajuste manual cuando una clave primaria compuesta involucra una clave foránea y otro modelo la referencia. Esta condición queda registrada como limitación del trabajo; no se evaluaron diseños alternativos como añadir una columna entera en la clave combinada con \texttt{ForeignObject}.
+
+\paragraph{Resultado frente a las métricas}
+Sin los tres ajustes, la métrica~3 no se cumplió, por el error \texttt{FieldDoesNotExist}; con ellos se cumplió. Los tres ajustes se hicieron en el archivo de migración, y \texttt{models.py} no se modificó, por lo que la métrica~5 fue de 3 ajustes.
+
+\subsection{Verificación final del esquema en la base de datos}
+\label{subsec:verificacion-integridad-bd}
+
+Tras aplicar los tres ajustes descritos, la migración se aplicó sobre PostgreSQL. Se contó el número de tablas, columnas, claves primarias y claves foráneas de la base de datos creada y se comparó con el esperado según el \texttt{models.py} generado y con el esquema de origen (Tabla~\ref{tab:caso-estudio-bd}). El esperado se obtuvo del Listado~\ref{anx:codigo-caso-estudio}: 18 tablas, 107 columnas, 18 claves primarias (3 compuestas) y 23 claves foráneas (21 de \texttt{ForeignKey} y 2 de \texttt{CompositeForeignKeyConstraint}).
+
+\begin{table}[htbp]
+\centering
+\caption{Elementos del esquema esperados y obtenidos en PostgreSQL.}
+\label{tab:caso-estudio-bd}
+\begin{tabular}{lccc}
+\hline
+Elemento & Esperado (\texttt{models.py}) & Obtenido (PostgreSQL) & Esquema de origen \\
+\hline
+Tablas & 18 & 18 & 18 \\
+Columnas & 107 & 107 & 107 \\
+Claves primarias & 18 & 18 & 107 \\
+Claves foráneas & 23 & 23 & 107 \\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
-    \caption{Esquema relacional final generado e instanciado exitosamente en el motor de base de datos tras las migraciones.}
+    \caption{Esquema relacional resultante en PostgreSQL tras aplicar las migraciones.}
     \label{fig:esquema-bd-resultado}
 \end{figure}
 
-Esta validación integral corrobora la efectividad de la arquitectura híbrida desarrollada, garantizando una traducción automatizada, robusta y lista para producción a partir del modelado basado en \textit{Idioms}.
+Los conteos de la base de datos coincidieron con los esperados y con los del esquema de origen. La verificación se limitó a esos conteos: no se comparó el tipo de dato de cada columna ni la nulabilidad, cuyas diferencias se describen en las observaciones del Listado~\ref{anx:codigo-caso-estudio}. El caso de estudio no implicó despliegue en producción ni cobertura de escenarios fuera del alcance del prototipo.
 
+\subsection{Resumen de resultados por métrica}
+\label{subsec:caso-estudio-resumen}
+
+\begin{table}[htbp]
+\centering
+\caption{Resultados del caso de estudio por métrica.}
+\label{tab:caso-estudio-resultados}
+\begin{tabular}{lcl}
+\hline
+Métrica & Valor & Evidencia \\
+\hline
+1. Cobertura de entidades & 18/18 & Tabla~\ref{tab:correspondencia-entidad-modelo} \\
+2. Cobertura de relaciones & 21/21 & Tabla~\ref{tab:caso-estudio-idioms} \\
+3. Aplicación de migraciones & No sin ajuste; sí con ajuste & Sección~\ref{subsec:hallazgo-migraciones-orm} \\
+4. Correspondencia estructural & 4/4 & Tabla~\ref{tab:caso-estudio-bd} \\
+5. Intervención manual & 3 ajustes (migración); 0 (\texttt{models.py}) & Sección~\ref{subsec:hallazgo-migraciones-orm} \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
 \section{Validación Complementaria: Subsistema de Estructura Institucional}
 \label{sec:caso-estudio-institucional}
 Para corroborar la versatilidad de la herramienta en dominios con propiedades estructurales distintas —especialmente en jerarquías recursivas y asociaciones en cascada—, se ejecutó una segunda prueba de validación sobre el subsistema de \textit{Estructura Institucional}.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.65\textwidth]{diagramas/captura_2_dbSchema.PNG}
+    \includegraphics[width=0.82\textwidth]{diagramas/captura_2_dbSchema.PNG}
     \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema de Estructura Institucional.}
     \label{fig:esquema-dbs-original-2}
 \end{figure}
@@ -176,10 +544,11 @@ De igual manera, se replicó el esquema en la herramienta de modelado:
     \label{fig:diagrama-herramienta-2}
 \end{figure}
 
+\newpage
 \subsection{Código Django ORM Generado}
 La traducción automática procesó con éxito el contrato semántico del diagrama conceptual, generando la capa de persistencia orientada a objetos de manera limpia y sin ambigüedades sintácticas:
 
-\begin{lstlisting}[caption={Extracto del código \texttt{models.py} generado para el subsistema institucional}, label={anx:codigo-caso-institucional}]
+\begin{lstlisting}[caption={Extracto completo del código \texttt{models.py} generado para el subsistema institucional}, label={anx:codigo-caso-institucional}]
 from django.db import models
 
 class Tipo_unidad_academica(models.Model):
@@ -202,6 +571,12 @@ class Unidad_academica(models.Model):
     id_institucion = models.ForeignKey("Institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_institucion", related_name="classification3")
 
 
+class Tipo_institucion(models.Model):
+    id_tipo_institucion = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+
 class Institucion(models.Model):
     id_institucion = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=255)
@@ -213,6 +588,12 @@ class Institucion(models.Model):
     id_tipo_institucion = models.ForeignKey("Tipo_institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_institucion", related_name="classification2")
     id_pais = models.ForeignKey("Pais", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_pais", related_name="classification4")
 
+class Pais(models.Model):
+    id_pais = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=255)
+    codigo = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
+    gentilicio = models.CharField(max_length=255)
 
 class Responsable(models.Model):
     id_responsable = models.AutoField(primary_key=True)
@@ -224,9 +605,15 @@ class Responsable(models.Model):
     id_institucion = models.ForeignKey("Institucion", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_institucion", related_name="classification5")
     id_unidad_academica = models.ForeignKey("Unidad_academica", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_unidad_academica", related_name="classification6")
     id_tipo_responsable = models.ForeignKey("Tipo_responsable", on_delete=models.SET_NULL, null=True, blank=True, db_column="id_tipo_responsable", related_name="classification7")
+
+class Tipo_responsable(models.Model):
+    id_tipo_responsable = models.AutoField(primary_key=True)
+    descripcion = models.CharField(max_length=255)
+    descripcion_corta = models.CharField(max_length=255)
+    activo = models.BooleanField(default=False)
 \end{lstlisting}
 
-\subsection{Ejecución Exitosa y Verificación de Migraciones}
+\subsection{Ejecución y Verificación de Migraciones}
 A diferencia del escenario anterior con claves compuestas, este subsistema no presentó incidencias de orden de operaciones. Al ejecutar las instrucciones del ORM:
 
 El motor aplicó las migraciones de forma inmediata y el comando de verificación posterior confirmó la inexistencia de discrepancias ($0$ cambios pendientes). 
@@ -238,4 +625,29 @@ El motor aplicó las migraciones de forma inmediata y el comando de verificació
     \label{fig:esquema-institucional-bd}
 \end{figure}
 
-Este resultado comprueba que el generador híbrido produce código establesintácticamente y perfectamente adaptado a las convenciones nativas de Django ORM cuando se trata de relaciones estándar y autorreferenciales.
+\begingroup
+\def\_{\textunderscore\allowbreak}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Correspondencia entre las entidades del subsistema de estructura institucional y los modelos generados en Django ORM (\texttt{models.py}).}
+\label{tab:correspondencia-entidad-modelo-2}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash\ttfamily}p{0.27\textwidth}
+  >{\raggedright\arraybackslash\ttfamily}p{0.27\textwidth}
+  >{\raggedright\arraybackslash}X
+}
+\hline
+\normalfont\textbf{Entidad de origen} & \normalfont\textbf{Modelo en Django} & \textbf{Patrón / Mecanismo generado} \\ \hline
+tipo\_unidad\_academica & Tipo\_unidad\_academica & Catálogo / \texttt{AutoField} PK \\
+unidad\_academica & Unidad\_academica & Clasificaciones (\texttt{ForeignKey}) + Reflexivo (\texttt{"self"}, \texttt{reflexive1}) \\
+tipo\_institucion & Tipo\_institucion & Catálogo / \texttt{AutoField} PK \\
+institucion & Institucion & Clasificaciones (\texttt{ForeignKey}) \\
+pais & Pais & Catálogo / \texttt{AutoField} PK \\
+responsable & Responsable & Clasificaciones múltiples (\texttt{ForeignKey}) \\
+tipo\_responsable & Tipo\_responsable & Catálogo / \texttt{AutoField} PK \\ \hline
+\end{tabularx}
+\end{table}
+\endgroup

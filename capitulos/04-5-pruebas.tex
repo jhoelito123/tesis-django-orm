@@ -1,0 +1,76 @@
+\chapter{RESULTADOS Y DISCUSIÓN}
+\label{cap:resultados}
+
+Este capítulo reúne los resultados obtenidos por cada objetivo específico, los discute y declara las amenazas a su validez. Las cifras y los procedimientos se presentan en las secciones y tablas indicadas; aquí solo se sintetizan.
+
+\section{Matriz objetivo--evidencia}
+\label{sec:matriz-objetivo-evidencia}
+
+La Tabla~\ref{tab:matriz-objetivo-evidencia} contrasta el indicador de logro de cada objetivo específico (Tabla~\ref{tab:trazabilidad-metodologica}) con el resultado obtenido y con la evidencia que lo respalda.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Matriz objetivo--evidencia: resultados obtenidos por objetivo específico.}
+\label{tab:matriz-objetivo-evidencia}
+\begin{tabular}{p{1.4cm}p{3.2cm}p{5.2cm}p{2.6cm}}
+\hline
+\textbf{Objetivo} & \textbf{Indicador de logro} & \textbf{Resultado obtenido} & \textbf{Evidencia} \\
+\hline
+OE1 & Seis \textit{idioms} mapeados con regla, ejemplo y nodo en \texttt{semantic.json} & Seis \textit{idioms} mapeados a regla, método del \textit{listener}, elemento de \texttt{semantic.json} y construcción de Django & Tabla~\ref{tab:correspondencia-antl-django} \\
+OE2 & Reglas documentadas para los seis \textit{idioms} y criterios de \texttt{on\_delete} & Reglas de generación documentadas para los seis patrones, respaldadas por pruebas unitarias y contra PostgreSQL 16.2 & Tabla~\ref{tab:reglas-6-idioms} \\
+OE3 & Exactitud por coincidencia exacta medida en ambas condiciones & Corrida A: 200/200 atributos (34 entidades), IC de Wilson al 95\,\%: [98,1--100]; sin diferencia medible entre \texttt{CodeT5} y la tabla de tipos; \texttt{CodeT5}: 63,7 s frente a menos de 0,001 s & Tabla~\ref{tab:corrida-a-dominio-real}; Anexo~\ref{anx:experimento-c410} \\
+OE4 & Cada patrón y regla con pruebas unitarias verificadas & 128 pruebas unitarias de la capa determinista; cobertura del 99\,\% de líneas y ramas & Tabla~\ref{tab:idioms-pruebas}; Anexo~\ref{anx:evidencia-pruebas} \\
+OE5 & 193 pruebas en \texttt{Python} y 20 en cliente aprobadas; cobertura del 99\,\% & 193 y 20 pruebas aprobadas. Caso de estudio: 18/18 entidades y 21/21 relaciones; la migración inicial requirió 3 ajustes manuales & Tabla~\ref{tab:caso-estudio-resultados}; \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Resultados por objetivo específico}
+\label{sec:resultados-por-objetivo}
+
+\paragraph{OE1.} Se analizó la gramática \texttt{idioms.g4} y se obtuvo, para los seis \textit{Idioms}, la correspondencia entre la regla ANTLR, el método del \textit{listener}, el elemento de \texttt{semantic.json} y la construcción de Django ORM (Tabla~\ref{tab:correspondencia-antl-django}).
+
+\paragraph{OE2.} Se diseñó un mecanismo híbrido en el que \texttt{CodeT5} asigna los campos de los atributos y una capa determinista resuelve claves primarias, relaciones y \textit{Idioms}. Las reglas de generación de los seis patrones quedaron documentadas y respaldadas por pruebas (Tabla~\ref{tab:reglas-6-idioms}).
+
+\paragraph{OE3.} En la comparación de la sección~\ref{subsec:evaluacion-codet5-vs-tabla}, los tres brazos (tabla de tipos, tabla con normalizador y \texttt{CodeT5} ajustado) alcanzaron 200/200 en coincidencia exacta sobre atributos de tipos canónicos (Tabla~\ref{tab:corrida-a}). \texttt{CodeT5} requirió 63,7 s para las 34 entidades, frente a menos de 0,001 s de la tabla.
+
+\paragraph{OE4.} La capa determinista se verificó con 128 pruebas unitarias y una cobertura del 99\,\% de líneas y ramas. La Tabla~\ref{tab:idioms-pruebas} relaciona cada patrón con sus reglas y pruebas.
+
+\paragraph{OE5.} Se aprobaron 193 pruebas en \texttt{Python} y 20 en el cliente. En el caso de estudio del sistema de admisiones (sección~\ref{sec:caso-estudio-real}) se generaron los 18 modelos y las 21 relaciones del esquema, y los conteos de la base de datos creada en PostgreSQL coincidieron con los esperados (Tabla~\ref{tab:caso-estudio-bd}). La migración inicial no se aplicó sin ajuste: requirió tres modificaciones manuales en el archivo de migración (sección~\ref{subsec:hallazgo-migraciones-orm}), por lo que este objetivo se cumplió respecto de la generación de modelos y del esquema final, pero no respecto de la aplicación de la migración sin intervención.
+
+\section{Discusión}
+\label{sec:discusion}
+
+\subsection{Aporte de CodeT5 frente a la tabla de tipos}
+\label{subsec:discusion-codet5}
+
+Con atributos de tipos canónicos no se observó ventaja de \texttt{CodeT5}: los tres brazos coincidieron en el 100\,\% y el modelo fue más lento y de mayor tamaño. El resultado es coherente con el diseño: la correspondencia de 8 tipos a 8 campos está contenida en la tabla, y la corrección del código generado depende de la capa determinista y de su comprobación, no del modelo. En la Corrida B, exploratoria y con expresiones no canónicas sintéticas, \texttt{CodeT5} obtuvo 31,4\,\% de coincidencia exacta de línea frente a 88,2\,\% de la tabla con normalizador (sección~\ref{subsec:evaluacion-codet5-vs-tabla}). En las condiciones evaluadas no se observó que el modelo generalizara a esas expresiones. Por ello se mantuvo como componente intercambiable (\texttt{attributes=codet5|table}) y no como condición de la corrección del sistema.
+
+\subsection{Evolución del primer prototipo a la arquitectura híbrida}
+\label{subsec:discusion-evolucion}
+
+El primer prototipo delegaba en \texttt{CodeT5} también las relaciones, y sus limitaciones (sección~\ref{subsec:evaluacion-codet5-vs-tabla}) motivaron trasladarlas a reglas deterministas. La Tabla~\ref{tab:comparativa-prototipos} compara ambas versiones, pero cada una se evaluó con distinto alcance y unidad de medición; por ello no se comparan sus cifras de exactitud entre sí.
+
+\subsection{Claves primarias compuestas y migraciones}
+\label{subsec:discusion-claves-compuestas}
+
+En Django 6.1 una \texttt{ForeignKey} no puede referenciar un modelo con clave primaria compuesta \parencite{django2026cpk}. Para las relaciones que dependen de una clave compuesta, el generador emitió un \texttt{ForeignObject} acompañado de una \texttt{CompositeForeignKeyConstraint}, y el esquema resultante en PostgreSQL coincidió con el esperado. El costo observado fue que la migración inicial generada por Django requirió ajuste manual cuando una clave primaria compuesta incluía una clave foránea referenciada por otro modelo (sección~\ref{subsec:hallazgo-migraciones-orm}). Esta condición se registró como limitación y no se evaluaron diseños alternativos.
+
+\subsection{Identificadores consecutivos y concurrencia}
+\label{subsec:discusion-secuencias}
+
+El \texttt{SequentialIdMixin} garantizó identificadores únicos y consecutivos bajo escrituras concurrentes, a costa de serializar las escrituras. En la medición de la Tabla~\ref{tab:costo-sequential-id}, el tiempo del \textit{mixin} fue 1,76 veces el de la estrategia \textit{surrogate} con un hilo, 5,86 con cuatro y 5,65 con ocho. Además, las inserciones masivas con \texttt{bulk\_create} no ejecutan el mecanismo y producen un error de integridad. La elección entre ambas estrategias depende, por tanto, de si el diseño exige consecutividad.
+
+\section{Amenazas a la validez}
+\label{sec:amenazas-validez}
+
+\begin{itemize}
+    \item \textbf{Autoría de las respuestas esperadas.} Las respuestas esperadas y las reglas del normalizador fueron definidas por un solo autor.
+    \item \textbf{Conjuntos sintéticos.} La Corrida A (tipos canónicos con nombres no vistos en el entrenamiento) y las expresiones no canónicas de la Corrida B son sintéticas; sus resultados no se extrapolan a esquemas elaborados por otros usuarios.
+    \item \textbf{Un modelo y una configuración.} Se evaluó un único modelo, con una sola configuración de decodificación (\texttt{num\_beams=1}).
+    \item \textbf{Tamaño y número de esquemas.} El caso de estudio comprendió 18 entidades en un esquema, y la validación complementaria otro esquema (sección~\ref{sec:caso-estudio-institucional}). Con ese tamaño no se evaluó la escalabilidad.
+    \item \textbf{Entorno.} Las mediciones de tiempo se ejecutaron en un equipo personal (Intel Core i5-6400, 8\,GB de RAM, unidad HDD), con PostgreSQL 16.2 y Django 6.1.3 como únicas versiones evaluadas.
+    \item \textbf{Alcance de la verificación estructural.} La verificación del esquema en la base de datos se limitó a conteos de tablas, columnas, claves primarias y claves foráneas; no se comparó el tipo de dato de cada columna ni la nulabilidad.
+    \item \textbf{Sin despliegue.} Los modelos generados no se desplegaron en un sistema en operación.
+\end{itemize}

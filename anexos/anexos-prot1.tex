@@ -258,12 +258,12 @@ Los resultados evidenciaron que el modelo base:
 
 Este comportamiento adverso justificó la necesidad imperativa de desarrollar un conjunto de datos especializado (Dataset v6) y aplicar un proceso riguroso de \textit{fine-tuning}.
 
-\chapter{Scripts de Entrenamiento y Fine-Tuning}
+\chapter{Scripts de Entrenamiento y Fine-Tuning del Prototipo 1}
 \label{anx:script-entrenamiento}
 
-En este anexo se presenta el script en Python utilizado para llevar a cabo el entrenamiento incremental y el ajuste fino (\textit{fine-tuning}) del modelo CodeT5, partiendo de versiones previas y utilizando el conjunto de datos estructurado.
+En este anexo se presenta el script en \texttt{Python} utilizado para el ajuste incremental (\textit{fine-tuning}) a partir de \texttt{codet5-django-v4.1} hacia \texttt{codet5-django-v4.2} sobre \texttt{django\_dataset\_v42.jsonl}, sin partición de validación separada ni métricas de pérdida registradas en el script.
 
-\begin{lstlisting}[caption={Script principal para el fine-tuning e entrenamiento incremental de CodeT5 (train.py)}, label={anx:train-script}]
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, breaklines=true, caption={Script de ajuste incremental de CodeT5 a partir de V4.1 hacia V4.2 (train.py)}, label={anx:train-script}]
 from datasets import load_dataset
 from transformers import (
     AutoTokenizer,
@@ -274,70 +274,27 @@ from transformers import (
 import torch
 import os
 
-
-# CONFIGURACION
-# modelo V4 ya entrenado.
+# Configuracion de rutas y longitudes maximas
 MODEL_PATH = "../codet5-django-v4.1"
-
-DATASET_PATH = (
-    "../dataset/django_dataset_v42.jsonl"
-)
-
+DATASET_PATH = "../dataset/django_dataset_v42.jsonl"
 OUTPUT_DIR = "../codet5-django-v4.2"
 
 MAX_INPUT = 512
 MAX_OUTPUT = 512
 
 if not os.path.exists(MODEL_PATH):
+    raise FileNotFoundError(f"No se encontro el modelo base en: {MODEL_PATH}")
 
-    raise FileNotFoundError(
-        f"No se encontro el modelo V4 en: {MODEL_PATH}"
-    )
+# Carga del conjunto de entrenamiento (sin particion de validacion en este script)
+dataset = load_dataset("json", data_files={"train": DATASET_PATH})
 
-
-# Cargar Dataset
-print("Loading classification dataset...")
-dataset = load_dataset(
-    "json",
-    data_files={
-        "train": DATASET_PATH
-    }
-)
-
-print(dataset)
-# Tokenizer
-print("\nLoading tokenizer...")
-
-tokenizer = AutoTokenizer.from_pretrained(
-    MODEL_PATH
-)
-
-print("\nLoading V4 model...")
-
-model = AutoModelForSeq2SeqLM.from_pretrained(
-    MODEL_PATH
-)
-
-print("V4 model loaded successfully!")
-
-print(
-    "\nStarting incremental training from:"
-)
-print(
-    MODEL_PATH
-)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_PATH)
 
 
-# Pre - Procesamiento
 def preprocess(example):
+    prompt = example["instruction"] + "\n\n" + example["input"]
 
-    prompt = (
-        example["instruction"]
-        + "\n\n"
-        + example["input"]
-    )
-
-    # Input
     model_inputs = tokenizer(
         prompt,
         max_length=MAX_INPUT,
@@ -345,7 +302,6 @@ def preprocess(example):
         padding="max_length"
     )
 
-    # Output
     labels = tokenizer(
         example["output"],
         max_length=MAX_OUTPUT,
@@ -353,54 +309,32 @@ def preprocess(example):
         padding="max_length"
     )
 
-    # Ignorar padding en loss
-    labels_ids = labels["input_ids"]
-
     labels_ids = [
-        token
-        if token != tokenizer.pad_token_id
-        else -100
-        for token in labels_ids
+        token if token != tokenizer.pad_token_id else -100
+        for token in labels["input_ids"]
     ]
-
     model_inputs["labels"] = labels_ids
-
     return model_inputs
 
 
-# Tokenizer
-print("\nTokenizing dataset...")
-tokenized = dataset["train"].map(
-    preprocess
-)
-print("Tokenization finished!")
+tokenized = dataset["train"].map(preprocess)
 
-# Training Arguments
+# Con gradient_accumulation_steps=1 el tamano de lote efectivo equivale a per_device_train_batch_size
 training_args = Seq2SeqTrainingArguments(
     output_dir=OUTPUT_DIR,
     overwrite_output_dir=True,
-
-    # Pocas epocas porque NO estamos entrenando desde cero.
     num_train_epochs=3,
-
-    # Learning rate pequenio, no modificando lo aprendido previamente
     learning_rate=1e-5,
-
     per_device_train_batch_size=4,
-
-    # Acumulamos gradientes para tener un batch efectivo mayor
     gradient_accumulation_steps=1,
-
     save_steps=100,
     save_total_limit=2,
     logging_steps=20,
     predict_with_generate=True,
     fp16=torch.cuda.is_available(),
-
     report_to="none"
 )
 
-# TRAINER
 trainer = Seq2SeqTrainer(
     model=model,
     args=training_args,
@@ -408,70 +342,46 @@ trainer = Seq2SeqTrainer(
     tokenizer=tokenizer
 )
 
-# Entrenamiento
-print("Starting V4.1 incremental training...")
-
 trainer.train()
-print("Saving V4.1 model...")
-
-trainer.save_model(
-    OUTPUT_DIR
-)
-tokenizer.save_pretrained(
-    OUTPUT_DIR
-)
-print("Training finished successfully!")
-print(
-    "New model:",
-    OUTPUT_DIR
-)
+trainer.save_model(OUTPUT_DIR)
+tokenizer.save_pretrained(OUTPUT_DIR)
 \end{lstlisting}
 
-\chapter{Script de Evaluación Automatizada}
+\chapter{Script de Evaluación Automatizada del Prototipo 1}
 \label{anx:script-evaluacion}
 
-En este anexo se presenta el script en Python utilizado para la evaluación automatizada del modelo entrenado, midiendo métricas de desempeño y exactitud (\textit{Exact Match}) sobre conjuntos de prueba específicos.
+En este anexo se presenta el script en \texttt{Python} utilizado para evaluar un rango de índices (\texttt{START\_INDEX = 18} a \texttt{END\_INDEX = 29}, 12 registros) sobre \texttt{test\_classification\_fixed.jsonl} mediante coincidencia exacta (\textit{exact match}) con \textit{beam search}. Este rango acotado no corresponde al total de 29 casos reportados para \texttt{V4.1} ni a la evaluación completa de \texttt{v6}.
 
-\begin{lstlisting}[caption={Script resumido para la evaluación de inferencia y cálculo de exactitud del modelo CodeT5}, label={anx:code-evaluation}]
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, breaklines=true, caption={Script de evaluacion por rango de indices mediante coincidencia exacta (Exact Match)}, label={anx:code-evaluation}]
 import json
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
-# Configuracion de rutas y rango de prueba
+# Rango acotado (indices 18..29 = 12 casos); no equivale a los 29 casos de V4.1 ni a v6
 MODEL_PATH = "../codet5-django-v4.1"
 DATASET_FILE = "../dataset/test_classification_fixed.jsonl"
 START_INDEX = 18
 END_INDEX = 29
 
-# Cargar dataset de prueba
 with open(DATASET_FILE, "r", encoding="utf-8") as f:
     examples = [json.loads(line) for line in f if line.strip()]
 
-# Cargar tokenizer y modelo ajustado
 tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
 model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_PATH)
 
 total_checked = 0
 total_correct = 0
 
-# Evaluar por rangos definidos
 for index in range(START_INDEX, min(END_INDEX + 1, len(examples))):
     example = examples[index]
-    instruction = example["instruction"]
-    semantic_input = example["input"]
-    expected_output = example["output"]
+    prompt = f"{example['instruction']}\n\n{example['input']}"
 
-    # Construccion del prompt de entrada
-    prompt = f"{instruction}\n\n{semantic_input}"
-
-    # Tokenizacion
     inputs = tokenizer(
-        prompt, 
-        return_tensors="pt", 
-        truncation=True, 
+        prompt,
+        return_tensors="pt",
+        truncation=True,
         max_length=512
     )
 
-    # Inferencia mediante beam search
     outputs = model.generate(
         **inputs,
         max_length=512,
@@ -479,18 +389,15 @@ for index in range(START_INDEX, min(END_INDEX + 1, len(examples))):
         early_stopping=True
     )
 
-    # Decodificacion de la prediccion
     prediction = tokenizer.decode(outputs[0], skip_special_tokens=True)
 
-    # Validar Exact Match
     total_checked += 1
-    if prediction.strip() == expected_output.strip():
+    if prediction.strip() == example["output"].strip():
         total_correct += 1
 
-# Calculo final de exactitud (Accuracy)
 if total_checked > 0:
-    accuracy = (total_correct / total_checked) * 100
-    print(f"Accuracy: {accuracy:.2f}% ({total_correct}/{total_checked})")
+    exact_match = (total_correct / total_checked) * 100
+    print(f"Exact match: {exact_match:.2f}% ({total_correct}/{total_checked})")
 else:
-    print("Accuracy: N/A")
+    print("Exact match: N/A")
 \end{lstlisting}

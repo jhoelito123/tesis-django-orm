@@ -22,11 +22,11 @@ La interacción entre estas tecnologías permitió establecer el flujo general d
 \subsection{Construcción de la representación semántica}
 \label{subsec:p1-representacion-semantica}
 
-Como parte del desarrollo del primer prototipo, se estableció una representación semántica intermedia que permitiera separar el análisis del lenguaje \textit{Idioms} del proceso posterior de generación de código. Esta representación organizó la información obtenida en una estructura independiente del lenguaje de programación de destino.
+Como parte del desarrollo del primer prototipo, se estableció una representación semántica intermedia que permitiera separar el análisis del lenguaje \textit{Idioms} del proceso posterior de generación de código. Esta representación organiza la información obtenida del modelo conceptual en una estructura independiente del lenguaje de programación de destino.
 
-El proceso inicia con la definición de un modelo utilizando la sintaxis de \textit{Idioms}. Este es procesado mediante ANTLR4 para realizar el análisis léxico y sintáctico. A partir de este procesamiento se desarrolló el componente \texttt{CodeT5InputBuilder.ts} en TypeScript, el cual extiende el \textit{listener} generado por ANTLR4 y recorre el Árbol Sintáctico Abstracto (\textit{AST}).
+El proceso inicia con la definición de un modelo utilizando la sintaxis de \textit{Idioms}. Este es procesado mediante ANTLR4, que realiza el análisis léxico y sintáctico a partir de la gramática definida para el lenguaje y genera un árbol de análisis (\textit{Parse Tree}). A partir de este resultado, se desarrolló el componente \texttt{CodeT5InputBuilder.ts} en TypeScript, el cual extiende el \textit{listener} generado por ANTLR4 y recorre los nodos del árbol de análisis para recuperar y organizar la información correspondiente a las entidades, sus atributos y las relaciones del modelo conceptual.
 
-La información obtenida es posteriormente serializada en formato JSON en el archivo \texttt{semantic.json} (véase Anexo~\ref{anx:codigo-builder}), estructurado principalmente en dos componentes: \texttt{entities} y \texttt{relations}. Un ejemplo simplificado de esta representación se muestra a continuación:
+La información recopilada por este componente es posteriormente estructurada y serializada en formato JSON en el archivo \texttt{semantic.json} (véase Anexo~\ref{anx:codigo-builder}). Esta representación constituye una estructura semántica intermedia organizada principalmente en dos componentes: \texttt{entities} y \texttt{relations}. Su contenido es sometido posteriormente a las verificaciones semánticas correspondientes mediante el componente \texttt{contract.py}, que comprueba el cumplimiento de las condiciones establecidas para el modelo conceptual. Un ejemplo simplificado de esta representación se muestra a continuación:
 
 \begin{verbatim}
 {
@@ -100,6 +100,25 @@ Por este motivo, se realizó un proceso de \textit{fine-tuning} (Anexo~\ref{anx:
     \label{fig:flujo-fine-tuning}
 \end{figure}
 
+Las iteraciones iniciales (\texttt{V1}--\texttt{V3}) constituyeron ensayos preliminares de estructuración de entrada y generación sintética descartados antes de establecer la línea base \texttt{V4}, por lo que no se conservaron métricas ni curvas de pérdida de dichas pruebas. Los datos generados para las iteraciones del primer prototipo se obtuvieron mediante \texttt{dataset\_generator.py}, sin emplear una partición de validación separada ni registrar curvas de pérdida por época. El script del Anexo~\ref{anx:script-entrenamiento} corresponde al ajuste incremental desde \texttt{V4.1} hacia \texttt{V4.2} (sin acumulación adicional de gradientes al fijarse \texttt{gradient\_accumulation\_steps = 1}).
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
+    \caption{Protocolo y parámetros registrados en las versiones del primer prototipo.}
+    \label{tab:protocolo-p1}
+    \begin{tabular}{p{1.5cm}p{2.3cm}p{2.4cm}p{1.3cm}p{1.4cm}p{1.6cm}p{2.3cm}}
+        \hline
+        \textbf{Versión} & \textbf{Modelo base} & \textbf{Dataset} & \textbf{Épocas} & \textbf{LR} & \textbf{Batch / Acum.} & \textbf{Registro} \\
+        \hline
+        \texttt{V1}--\texttt{V3} & \texttt{codet5-base} & Ensayos sintéticos iniciales & No reg. & No reg. & No reg. & Descartadas en fase exploratoria \\
+        \texttt{V4} & \texttt{codet5-base} & Generado por \texttt{dataset\_generator.py} & No reg. & No reg. & No reg. & Línea base inicial (sin validación) \\
+        \texttt{V4.1} & \texttt{codet5-django -v4} & Ajuste de clasificación & No reg. & No reg. & No reg. & Base para ajuste incremental \\
+        \texttt{V4.2} & \texttt{codet5-django -v4.1} & \texttt{django\_dataset \_v42.jsonl} & 3 & \texttt{1e-5} & 4 / 1 & Sin partición de validación \\
+        \hline
+    \end{tabular}
+\end{table}
+
 \subsection{Validación del primer prototipo}
 \label{subsec:p1-validacion}
 
@@ -108,29 +127,15 @@ La validación concentró su análisis en relaciones del \textit{idiom} ``clasif
 \subsection{Resultados de la evaluación del primer prototipo}
 \label{subsec:p1-resultados}
 
-Mientras que la generación de entidades y atributos alcanzó un comportamiento satisfactorio, la generación de relaciones fue inestable. A continuación se resumen los resultados obtenidos en las diferentes iteraciones:
+La generación de entidades y atributos mantuvo un comportamiento estable frente a la generación de relaciones, que presentó variabilidad entre iteraciones. Para evaluar las relaciones se midió la \textbf{exactitud por coincidencia exacta} (\textit{exact match}), entendida como la proporción de salidas idénticas al código esperado (métrica distinta de la \textit{precisión}).
 
 \begin{itemize}
-    \item \textbf{Versión V4:} Evaluada en pequeños rangos de prueba; en un bloque de 4 casos con relaciones alcanzó el $50{,}00\%$ de precisión (2 correctos), y en un bloque de 6 casos descendió al $16{,}67\%$ (1 correcto).
-    \item \textbf{Versión V4.1:} Sobre 29 ejemplos con relaciones, logró 20 casos correctos y 9 incorrectos, alcanzando la mayor precisión con un \textbf{$68{,}97\%$}.
-    \item \textbf{Versión V4.2:} Diseñada para reforzar escenarios de 2 y 3 relaciones; sobre 11 ejemplos únicamente 1 fue correcto, cayendo a un \textbf{$9{,}09\%$} de precisión.
+    \item \textbf{Versión V4:} Se evaluó en dos subconjuntos reducidos con relaciones: en un bloque de 4 casos obtuvo $50{,}00\%$ de exactitud por coincidencia exacta (2 correctos de 4) y en otro de 6 casos obtuvo $16{,}67\%$ (1 correcto de 6).
+    \item \textbf{Versión V4.1:} Sobre 29 casos con relaciones registró 20 coincidencias exactas y 9 casos no coincidentes ($68{,}97\%$). De forma complementaria, el script del Anexo~\ref{anx:script-evaluacion} inspeccionó un segmento acotado de 12 registros (\texttt{START\_INDEX = 18} a \texttt{END\_INDEX = 29}) dentro de un archivo de 100 casos (\texttt{test\_classification\_fixed.jsonl}), seleccionado para analizar fallos en ejemplos con relaciones.
+    \item \textbf{Versión V4.2:} Se entrenó a partir de \texttt{V4.1} (\texttt{learning\_rate = 1e-5}, 3 épocas, lote efectivo de 4) sobre escenarios de 2 y 3 relaciones; sobre 11 casos evaluados obtuvo 1 coincidencia exacta y 10 casos no coincidentes ($9{,}09\%$).
 \end{itemize}
 
-En la Cuadro~\ref{tab:comparativa-versiones} se sintetiza la evaluación comparativa entre las versiones.
-
-\begin{table}[htbp]
-\centering
-\caption{Comparativa general de precisión en la generación de relaciones (Prototipo 1).}
-\label{tab:comparativa-versiones}
-\begin{tabular}{lcccc}
-\hline
-\textbf{Versión} & \textbf{Casos Evaluados} & \textbf{Correctos} & \textbf{Incorrectos} & \textbf{Precisión} \\ \hline
-V4 (Muestra A)   & 4                        & 2                  & 2                    & $50{,}00\%$       \\
-V4 (Muestra B)   & 6                        & 1                  & 5                    & $16{,}67\%$       \\
-V4.1             & 29                       & 20                 & 9                    & \textbf{68,97\%}  \\
-V4.2             & 11                       & 1                  & 10                   & $9{,}09\%$        \\ \hline
-\end{tabular}
-\end{table}
+Dado que las pruebas del primer prototipo tuvieron carácter diagnóstico sobre muestras pequeñas y de distinto tamaño, sus resultados no constituyen una comparación estadística homogénea entre versiones. La evaluación sistemática sobre conjuntos completos de validación y fuera de distribución se realizó posteriormente sobre el modelo \texttt{v6} del segundo prototipo (Sección~\ref{anx:entrenamiento-codet5-v6}).
 
 \subsection{Limitaciones identificadas en el primer prototipo}
 \label{subsec:p1-limitaciones}
@@ -140,7 +145,7 @@ Las principales fallas identificadas en la generación neuronal con CodeT5 fuero
     \item \textbf{Omisión de relaciones:} En modelos con múltiples relaciones, CodeT5 tendía a ignorar la segunda o tercera relación.
     \item \textbf{Asignación incorrecta de atributos/relaciones:} Asignaba la clave foránea a una entidad distinta de la especificada en el JSON.
     \item \textbf{Alucinación de relaciones:} Creación de relaciones inexistentes en la entrada.
-    \item \textbf{Falta de mejora por sobre-entrenamiento:} La versión V4.2 demostró que aumentar ejemplos relacionales no resuelve la falta de determinismo del modelo neuronal.
+    \item \textbf{Limitación en la generalización de múltiples relaciones:} La versión V4.2 (ajustada sobre V4.1 con \texttt{lr = 1e-5} durante 3 épocas) no mejoró la exactitud en escenarios de 2--3 relaciones ($9{,}09\%$), lo que sugiere que ampliar ejemplos relacionales en este ajuste no resolvió la dificultad del modelo para generalizar la asignación de relaciones (sin que se cuente con curvas de entrenamiento y validación que confirmen un sobreajuste explícito).
 \end{enumerate}
 
-Esta limitación fundamentó la necesidad de diseñar la **Arquitectura Híbrida del Prototipo 2** (planteada en el Capítulo III), donde las entidades y atributos se delegan a CodeT5 pero las relaciones son procesadas mediante un algoritmo determinístico.
+Esta limitación fundamentó la necesidad de diseñar la arquitectura híbrida del prototipo 2 \textbf{capítulo 3}, donde las entidades y atributos se delegan a CodeT5 pero las relaciones son procesadas mediante un algoritmo determinístico.

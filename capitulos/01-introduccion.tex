@@ -3,61 +3,68 @@
 
 \section{Antecedentes}
 \label{sec:intro-antecedentes}
-A nivel mundial, la gestión de datos y el diseño de bases de datos se ha convertido en un
-pilar esencial para el desarrollo de software. Las metodologías modernas de desarrollo de
-software tienden a incorporar Object Relational Mappers (ORMs) como herramientas que
-permiten automatizar la creación, mantenimiento y consulta de las bases de datos.
-Frameworks como Django (Python), Hibernate (Java) y Prisma (JavaScript/TypeScript) han
-impulsado la adopción masiva de ORMs debido a su capacidad para reducir hasta un 40%
-el tiempo de desarrollo en la capa de persistencia de datos \cite{jetbrains2022ecosystem}.
 
-Sin embargo, persiste un problema global: la curva de aprendizaje y el diseño correcto de
-los modelos de datos. Muchas fallas en proyectos de software provienen de mal diseño en
-los modelos entidad-relación (ciclos, dependencias incorrectas, redundancia), lo cual genera
-sobrecostos y problemas de escalabilidad.
+El diseño de bases de datos relacionales parte del modelado conceptual, cuyo esquema se transforma luego en relaciones \parencite{elmasri2016fundamentals}. Los mapeadores objeto-relacionales (\textit{Object-Relational Mappers}, ORMs) automatizan la correspondencia entre esas relaciones y las clases de un lenguaje orientado a objetos; \textit{frameworks} como Django y Prisma los incorporan \parencite{django2026models, prisma2026introspection}. Esta correspondencia no es directa: Ireland et al. \parencite{ireland2009classification} distinguen cuatro clases de desajuste de impedancia objeto-relacional, cada una con una estrategia de mapeo distinta. En Django, además, la versión 6.1 admite claves primarias compuestas, pero \texttt{ForeignKey} no puede referenciar modelos que las usen \parencite{django2026cpk}. Este límite afecta a las relaciones identificantes de un diagrama entidad-relación, que propagan la clave del padre a la del hijo.
 
-En respuesta a esta problemática, se ha avanzado en el desarrollo de herramientas visuales
-con arquitecturas multi-lenguaje, como es el caso de un diagramador Entidad-Relación
-basado en Gramática de Idioms (un Lenguaje Intermedio Estructurado).
+Como proyecto base se utilizó la herramienta de diagramado entidad-relación basada en \textit{Idioms} desarrollada por \textcite{huayllas2026diagramador}, bajo la tutoría de Flores Soliz, autor de los \textit{Idioms} \parencite{flores2006idioms}. La herramienta se concibió como un lenguaje específico de dominio (\textit{DSL}) \parencite{fowler2002poeaa}, con una gramática formal de \textit{Idioms} como lenguaje intermedio estructurado. Mediante ANTLR4, genera un analizador léxico y sintáctico que procesa el diseño conceptual y produce un árbol de análisis (\textit{parse tree}) con la estructura formal del modelo \parencite{parr2013definitive}.
 
-La existencia de esta arquitectura resuelve la etapa compleja del modelaje visual y la
-interpretación conceptual de los modelos de datos, pero expone una nueva brecha: la
-necesidad de desarrollar módulos de traducción específicos para explorar distintos
-ecosistemas de desarrollo moderno. Actualmente, la herramienta ya implementa la
-generación de código para ORMs como Prisma, pero carece de un generador para el
-ecosistema Python/Django, siendo este uno de los frameworks web más demandados.
+Esta arquitectura resuelve el modelado visual y la interpretación conceptual, y genera código para Prisma, pero no incluye un módulo de traducción hacia la capa de persistencia de Django ORM, que figura entre los tres \textit{frameworks} web más utilizados por los desarrolladores de Python \parencite{psf2022pythonsurvey}.
 
-Esto genera una brecha: los desarrolladores que utilizan Python y Django, logran diagramas
-visuales, pero luego deben reescribir o adaptar manualmente el código en su ORM de
-preferencia, lo cual duplica el trabajo, aumenta errores humanos y retrasa los tiempos de
-entrega.
-
-La propuesta busca aprovechar y extender la herramienta para diseñar e implementar un
-módulo de traducción que genere automáticamente el código ORM de Django.
+Sin ese módulo, los desarrolladores que trabajan con Django reescriben o adaptan manualmente los modelos a partir de los diagramas. En consecuencia, el presente proyecto extiende la herramienta base mediante el diseño e implementación de un módulo traductor híbrido que genera los modelos de Django ORM a partir de los \textit{Idioms}, con algunas limitaciones documentadas \ref{subsec:hallazgo-migraciones-orm}.
 
 \section{Definición del Problema}
 \label{sec:planteamiento-problema}
-Morosidad en la traducción de diagramas Entidad-Relación a código ORM de Django
-La inexistencia de un algoritmo que permita la conversión a Django conlleva la dependencia de métodos de diseño manual, como reescribir el código para traducir el modelo.\\
-Esta duplicidad de trabajo es lo que  incrementa los tiempos de desarrollo y volviendo menos ágil el proceso de codificación.\\
-Existen riesgos de errores de mapeo en relaciones complejas, como las basadas en Idioms, que llevan a una mayor probabilidad de errores en las bases de datos.\\
-La falta de éste módulo es un desaprovechamiento del potencial de la herramienta que, al ser capaz de soportar más lenguajes, se vuelve una barrera técnica que no ofrece soluciones para los desarrolladores de Django en general.
+
+\subsection{Planteamiento del problema}
+\label{subsec:planteamiento-problema}
+
+El diagramador Entidad-Relación del sistema existente permitía exportar modelos conceptuales hacia esquemas de \texttt{Prisma}, pero carecía de una salida hacia el mapeador objeto-relacional (\texttt{ORM}) de \texttt{Django}. Al no existir una vía directa de generación desde el diagramador hacia \texttt{Django}, el desarrollador debía transcribir manualmente cada entidad, atributo y relación en el archivo \texttt{models.py} después de concluir el diseño conceptual.
+
+Esta transcripción manual implicaba reescribir estructuras que ya estaban definidas en el diagrama y presentaba complejidad técnica en las relaciones identificantes y en las claves compuestas por cuatro causas principales:
+\begin{enumerate}
+    \item \textbf{Claves primarias y foráneas compuestas:} Los patrones relacionales de maestro-detalle (\textit{master-detail}), composición y reflexiva histórica requieren claves primarias compuestas; aunque \texttt{Django 6.1.3} incorpora soporte para \texttt{CompositePrimaryKey}, el manejo de restricciones referenciales compuestas y su correspondencia con las claves propagadas exige declarar estructuras adicionales (implementadas en el proyecto mediante \texttt{CompositeForeignKeyConstraint}).
+    \item \textbf{Orden de dependencia en la propagación de claves:} La especificación textual de \textit{Idioms} no explicita la secuencia en la que deben resolverse las entidades padre antes de propagar sus claves hacia las entidades dependientes.
+    \item \textbf{Numeración secuencial de entidades dependientes:} La generación de identificadores secuenciales dependientes de una entidad maestra requiere mecanismos específicos de control (resueltos mediante \texttt{SequentialIdMixin}) que no forman parte de una definición estándar de campos.
+    \item \textbf{Configuración de integridad referencial por patrón:} La selección de políticas de borrado (\texttt{on\_delete}, tales como \texttt{SET\_NULL} en clasificación y reflexiva o \texttt{CASCADE} en relaciones identificantes) y de nulabilidad depende de la semántica de cada \textit{idiom}.
+\end{enumerate}
+
+Como efecto observable, la codificación manual duplicaba el trabajo entre el diseño del diagrama y la implementación del modelo de datos, incrementaba el tiempo de desarrollo y exponía el código a errores de mapeo (omisión de restricciones compuestas, asignación incorrecta de \texttt{on\_delete} o desfase entre el diagrama y \texttt{models.py}).
+
+\subsection{Formulación del problema}
+\label{subsec:formulacion-problema}
+
+A partir de la problemática descrita, se planteó la siguiente pregunta general de investigación:
+
+\begin{quote}
+\textit{¿Cómo generar automáticamente modelos de \texttt{Django ORM} correctos, sintáctica y referencialmente, a partir de diagramas Entidad-Relación expresados con la gramática de \textit{Idioms}, incluidas las relaciones identificantes y las claves compuestas?}
+\end{quote}
+
+De esta pregunta general se derivaron las siguientes preguntas específicas, alineadas con los objetivos específicos del proyecto:
+\begin{enumerate}
+    \item ¿Qué reglas de la gramática de \textit{Idioms} y qué nodos del árbol de análisis sintáctico determinan la estructura del modelo semántico intermedio? (\textbf{OE1})
+    \item ¿Qué arquitectura híbrida permite mapear los elementos del árbol de análisis sintáctico hacia \texttt{Django ORM} combinando reglas deterministas y un modelo \texttt{CodeT5}? (\textbf{OE2})
+    \item ¿Qué exactitud obtiene \texttt{CodeT5} frente a una tabla de tipos en la generación de campos de atributos y definiciones base de \texttt{models.py}? (\textbf{OE3})
+    \item ¿Qué reglas de claves compuestas, políticas \texttt{on\_delete} y nulabilidad corresponden a cada uno de los seis patrones de \textit{Idioms} para preservar sus restricciones? (\textbf{OE4})
+    \item ¿En qué medida el código generado resulta sintácticamente válido y mantiene la integridad referencial al ejecutarse y migrarse sobre \texttt{PostgreSQL}? (\textbf{OE5})
+\end{enumerate}
+
 \section{Objetivos}
 \label{sec:objetivos}
 
 \subsection{Objetivo General}
 \label{subsec:objetivo-general}
 
-Desarrollar un Módulo de Traducción para el ORM de Django, a través de un mediador basado en gramática de Idioms, a fin de automatizar la generación de la Capa de Persistencia en el ecosistema Python
+Desarrollar un módulo generador de código Django ORM que traduzca diagramas entidad-relación expresados con la gramática de Idioms, mediante una arquitectura híbrida de reglas deterministas y un modelo CodeT5 ajustado, verificando que el código generado migre sin errores en PostgreSQL.
+
 \subsection{Objetivos Específicos}
 \label{subsec:objetivos-especificos}
 
 \begin{enumerate}
     \item Analizar la Gramática de Idioms y el Árbol de Análisis Sintáctico del sistema existente para comprender la estructura de datos que representa los modelos Entidad-Relación.
-    \item Diseñar el Algoritmo de Conversión que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis específica del ORM de Django.
-    \item Implementar el Módulo de Generación de Código para crear las clases Python en el formato \texttt{models.py} de Django, incluyendo la correcta definición de campos y restricciones (on\_delete).
-    \item Implementar las Reglas de Validación y Restricción para que el módulo de traducción maneje correctamente las cardinalidades de las relaciones y las propiedades de los campos de Django (ej., \texttt{unique=True, null=True}).
-    \item Realizar Pruebas Unitarias y de Integración para validar la coherencia y funcionalidad del código generado por el módulo de traducción de Django.
+    \item Diseñar el mecanismo de conversión híbrido que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis del ORM de Django, combinando reglas deterministas y generación basada en CodeT5.
+    \item Implementar el módulo generador de código para producir las definiciones en \texttt{models.py} de Django, incluyendo campos, restricciones como \texttt{on\_delete} y el soporte de claves y relaciones compuestas.
+    \item Implementar las reglas de validación y restricción para que el generador aplique las cardinalidades y patrones relacionales definidos en la gramática de \textit{Idioms} y genere las restricciones correspondientes en Django ORM (incluyendo claves y restricciones compuestas).
+    \item Realizar pruebas unitarias y de integración, incluyendo la migración del código generado en PostgreSQL, para validar su coherencia y funcionalidad.
 \end{enumerate}
 
 \section{Área de conocimiento}
@@ -71,19 +78,20 @@ Desarrollar un Módulo de Traducción para el ORM de Django, a través de un med
 \subsection{Alcance}
 El alcance del presente proyecto comprende los siguientes aspectos técnicos y funcionales:
 \begin{itemize}
-    \item \textbf{Integración con el diagramador:} El sistema procesa exclusivamente las representaciones semánticas derivadas de la gramática de \textit{idioms} definida para el modelado conceptual específico del proyecto.
-    \item \textbf{Generación para Django ORM:} El mapeo y la traducción de código están acotados de manera exclusiva al framework Django (en su versión compatible con Python 3.x), abarcando la definición de modelos, campos y relaciones.
+    \item \textbf{Integración con el diagramador:} El sistema procesa exclusivamente las representaciones semánticas derivadas de la gramática de \textit{idioms} definida para el modelado conceptual específico del proyecto, mediante una arquitectura híbrida que combina reglas deterministas y un modelo CodeT5 ajustado.
+    \item \textbf{Generación para Django ORM:} El mapeo y la generación de código están acotados de manera exclusiva al \textit{framework} Django (mínimo Django 5.2 por el uso de \texttt{CompositePrimaryKey}, probado con Django 6.1.3 y Python 3.12.10), abarcando modelos, campos, claves y restricciones verificadas mediante migraciones en PostgreSQL.
     \item \textbf{Soporte de Patrones:} Se contempla la traducción de entidades, atributos y los patrones relacionales formales (clasificación, composición, maestro-detalle, reflexivos, reflexivos con historia y generalización IS-A).
-    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio backend en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}).
-    \item \textbf{Evaluación Experimental:} El sistema incluye la validación formal mediante conjuntos de pruebas estructurados (conjuntos de entrenamiento, validación y prueba OOD) bajo una metodología de prototipos evolutivos.
+    \item \textbf{Entorno de Ejecución:} El pipeline completo (incluyendo el servicio \textit{backend} en FastAPI, el cliente TypeScript y el modelo CodeT5) se encuentra configurado y probado para su ejecución en entornos locales (\textit{localhost}), sobre un stack de referencia compuesto por Python 3.12.10, Django 5.2 o superior (probado con 6.1.3), PostgreSQL 16, PyTorch 2.x y \texttt{transformers} 4.57.6.
+    \item \textbf{Evaluación Experimental:} El sistema se evaluó empíricamente con conjuntos de entrenamiento, validación y prueba fuera de distribución (OOD) bajo una metodología de prototipos evolutivos, manteniendo un dominio cerrado de ocho tipos canónicos en la generación de atributos.
 \end{itemize}
 
 \subsection{Limitaciones}
 Con el fin de delimitar los objetivos de la investigación, se establecen las siguientes limitaciones:
 \begin{itemize}
-    \item \textbf{Alcance acotado de la Interfaz de Usuario:} El proyecto se centra exclusivamente en el motor de traducción y el servicio backend. Aunque se integró un componente mínimo de comunicación (como botones de activación e indicadores de estado) dentro del diagrama desarrollado por terceros, el proyecto no contempla el diseño, desarrollo ni la reestructuración integral de la interfaz gráfica de usuario ni del motor de diagramación.
-    \item \textbf{Restricción de Frameworks de Destino:} La generación de código se limita estrictamente a Django ORM; el sistema no soporta la traducción automática hacia otros frameworks o lenguajes de programación (como Node.js, Spring Boot o Laravel).
-    \item \textbf{Dependencia de la Gramática:} Cualquier modificación o extensión que se requiera realizar sobre los diagramas y que escape a los \textit{idioms} formalizados requerirá una actualización de la gramática en ANTLR y del parser asociado.
+    \item \textbf{Alcance acotado de la Interfaz de Usuario:} El proyecto se centra exclusivamente en el motor generador y el servicio \textit{backend}. Aunque se integró un componente mínimo de comunicación (como botones de activación e indicadores de estado) dentro del diagramador desarrollado por terceros, el proyecto no contempla el diseño, desarrollo ni la reestructuración integral de la interfaz gráfica de usuario ni del motor de diagramación.
+    \item \textbf{Cardinalidades mínimas/máximas, nulabilidad y unicidad:} El editor de entidades y el esquema semántico actual no capturan multiplicidades mínimas y máximas arbitrarias ni propiedades de nulabilidad (\texttt{null}) o unicidad (\texttt{unique}) por atributo o relación, por lo que su traducción automática no forma parte de esta implementación.
+    \item \textbf{Restricción de Frameworks de Destino:} La generación de código se limita estrictamente a Django ORM; el sistema no soporta la traducción automática hacia otros \textit{frameworks} o lenguajes de programación (como Node.js, Spring Boot o Laravel).
+    \item \textbf{Dependencia de la Gramática:} Cualquier modificación o extensión que se requiera realizar sobre los diagramas y que escape a los \textit{idioms} formalizados requerirá una actualización de la gramática en ANTLR y del \textit{parser} asociado.
     \item \textbf{Restricciones de Hardware y Despliegue:} El rendimiento de la inferencia neuronal y el ajuste fino (\textit{fine-tuning}) del modelo CodeT5 están condicionados a las capacidades de cómputo del hardware local utilizado. El proyecto no incluye el despliegue en producción en servidores en la nube ni la gestión de alta concurrencia en red pública.
 \end{itemize}
 
@@ -99,6 +107,16 @@ Con el fin de delimitar los objetivos de la investigación, se establecen las si
 \subsection{Justificación Económica y Operativa}
 \begin{itemize}
     \item \textbf{Optimización del tiempo de desarrollo:} Reduce significativamente la curva de transición entre la fase de diseño conceptual y la implementación del código backend.
-    \item \textbf{Viabilidad con recursos locales:} Al estructurarse mediante un entorno desacoplado ejecutado localmente, demuestra que es posible implementar herramientas de IA aplicada sin incurrir en costos de infraestructura en la nube o licencias de software privativo.
+    \item \textbf{Viabilidad con recursos locales:} La inferencia se ejecuta localmente en CPU; el ajuste fino se realizó en la capa gratuita de Google Colab (GPU T4), por lo que no se incurrió en costos directos de infraestructura
     \item \textbf{Escalabilidad futura:} Sienta las bases arquitectónicas para futuras expansiones, tales como la integración con otros frameworks o la migración de la infraestructura a entornos productivos distribuidos.
 \end{itemize}
+
+\subsection{Justificación Social}
+\label{subsec:justificacion-social}
+
+Django es uno de los \textit{frameworks} web más utilizados en Python \parencite{psf2022pythonsurvey}, y los desarrolladores que lo emplean reescriben a mano los modelos a partir de los diagramas de diseño (sección~\ref{sec:planteamiento-problema}). El módulo propuesto evita esa tarea manual para los diagramas expresables en \textit{Idioms}. Los beneficiarios directos son los estudiantes y docentes que modelan con el diagramador basado en \textit{Idioms} \parencite{huayllas2026diagramador} y desean obtener modelos de Django a partir de sus diseños, y los desarrolladores que parten de un diseño conceptual con ese lenguaje. % AJUSTAR los beneficiarios segun el uso real de la herramienta.
+
+\subsection{Justificación Académica}
+\label{subsec:justificacion-academica}
+
+El trabajo extiende la línea de los \textit{Idioms} \parencite{flores2006idioms} hacia la generación de código para un ORM, y aporta cuatro resultados documentados: la correspondencia entre los seis \textit{Idioms} y las construcciones de Django ORM (Tabla~\ref{tab:correspondencia-reglas}); una comparación experimental entre un modelo \textit{CodeT5} ajustado y una tabla determinista de tipos, con intervalos de confianza de Wilson y sin ventaja medible del modelo en tipos canónicos (Tabla~\ref{tab:corrida-a}); componentes para claves foráneas compuestas y secuencias consecutivas en PostgreSQL, con sus límites medidos; y el registro de una limitación de Django al migrar claves primarias compuestas que incluyen claves foráneas (sección~\ref{subsec:hallazgo-migraciones-orm}).

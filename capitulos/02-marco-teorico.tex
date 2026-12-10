@@ -1,4 +1,4 @@
-\chapter{FUNDAMENTOS TEÓRICOS, MODELADO CONCEPTUAL BASADO EN IDIOMS Y PLATAFORMAS TECNOLÓGICAS}
+\chapter{MARCO TEÓRICO}
 \label{cap:marco-teorico}
 En este capítulo se presentan los fundamentos conceptuales que sustentan el desarrollo del presente proyecto de grado. Se revisan los principales enfoques teóricos, definiciones, características y elementos relevantes del área de conocimiento involucrada, con el fin de establecer una base sólida para la comprensión del problema planteado y de las soluciones propuestas.
 
@@ -15,9 +15,43 @@ Para mitigar estas deficiencias en entornos de desarrollo modernos, se emplean n
 \subsection{La Brecha de Impedancia y el Mapeo Objeto-Relacional (ORM)}
 \label{subsec:brecha-impedancia}
 
-Un desafío fundamental en la ingeniería de software es la denominada \textit{brecha de impedancia objeto-relacional} (\textit{Object-Relational Impedance Mismatch}), la cual surge de las diferencias estructurales y paradigmáticas entre los sistemas de gestión de bases de datos relacionales (basados en tablas, tuplas y relaciones matemáticas) y los lenguajes de programación orientados a objetos (basados en clases, herencia y referencias en memoria).
+Un desafío fundamental en la ingeniería de software es la denominada \textit{brecha de impedancia objeto-relacional} \cite{ireland2009classification} (\textit{Object-Relational Impedance Mismatch}), la cual surge de las diferencias estructurales y paradigmáticas entre los sistemas de gestión de bases de datos relacionales (basados en tablas, tuplas y relaciones matemáticas) y los lenguajes de programación orientados a objetos (basados en clases, herencia y referencias en memoria).
 
 Para resolver esta discrepancia sin recurrir masivamente a consultas SQL escritas a mano, se utilizan las herramientas de Mapeo Objeto-Relacional (\textit{ORM}). En el ecosistema de Python, \textit{Django ORM} actúa como una capa de abstracción que traduce las clases declaradas en código fuente hacia esquemas relacionales ejecutables en SGBD como PostgreSQL. No obstante, la construcción manual de estos modelos orientados a objetos a partir de diagramas conceptuales complejos es una tarea propensa a errores humanos y desalineaciones arquitectónicas, lo que motiva la necesidad de automatizar este proceso mediante gramáticas formales.
+
+\subsection{Transformación del modelo entidad-relación al modelo relacional}
+\label{subsec:er-a-relacional}
+
+El diseño lógico de una base de datos relacional parte de la conversión del esquema conceptual en relaciones. Elmasri y Navathe \cite{elmasri2016fundamentals} dedican un capítulo al mapeo de los modelos ER y ER extendido al modelo relacional, que establece, entre otras, la regla según la cual una entidad débil se representa con una relación cuya clave primaria combina la clave de la entidad de la que depende y su propio identificador parcial. Esta regla es la que subyace a las relaciones identificantes que el proyecto traduce a claves primarias compuestas (maestro-detalle, composición y reflexiva histórica).
+
+\subsection{Ingeniería dirigida por modelos y generación de código}
+\label{subsec:mde}
+
+La ingeniería dirigida por modelos (\textit{Model-Driven Engineering}, MDE) propone elevar el nivel de abstracción del desarrollo mediante modelos que se transforman en código. Schmidt \cite{schmidt2006mde} la presenta como una vía para atender la dificultad de los lenguajes de tercera generación para aliviar la complejidad de las plataformas y expresar conceptos del dominio. En este contexto, un diagrama entidad-relación expresado con la gramática de \textit{Idioms} es un modelo de entrada y los archivos de \texttt{Django ORM} son el código generado, de modo que el presente proyecto se ubica en esta línea.
+
+\section{Procesadores de lenguajes y análisis sintáctico}
+\label{sec:procesadores-lenguajes}
+
+Un procesador de lenguajes se organiza en fases. Aho et al. \cite{aho2007compilers} describen la estructura de un compilador a partir del análisis léxico, el análisis sintáctico y el análisis semántico. El análisis léxico agrupa los caracteres de la entrada en \textit{tokens}; el análisis sintáctico comprueba que la secuencia de \textit{tokens} cumple las reglas de la gramática y produce una estructura jerárquica; y el análisis semántico comprueba condiciones que la gramática no expresa, como la coherencia entre las partes del programa.
+
+Debe distinguirse el árbol de análisis (\textit{parse tree}) del árbol de sintaxis abstracta (\textit{abstract syntax tree}, AST). El primero refleja de forma directa la derivación de la entrada según las reglas de la gramática, incluidos los símbolos auxiliares; el segundo conserva solo la estructura relevante para el procesamiento posterior \cite{aho2007compilers}. En el presente proyecto, \texttt{ANTLR} \cite{parr2013definitive} genera el analizador léxico y sintáctico a partir de \texttt{idioms.g4} y produce el árbol de análisis; el \textit{listener} \texttt{CodeT5InputBuilder} recorre ese árbol y construye \texttt{semantic.json}, que no es un AST, sino una representación semántica intermedia. La validación sintáctica corresponde al analizador; la validación semántica se realiza después en \texttt{contract.py}. El uso de una gramática propia para un dominio específico es una práctica descrita como lenguaje específico de dominio (DSL) \cite{fowler2002poeaa}.
+
+\section{Modelos Transformer para código}
+\label{sec:transformers-codigo}
+
+La arquitectura Transformer fue propuesta por Vaswani et al. \cite{vaswani2017attention} como una red basada solo en mecanismos de atención, sin recurrencia ni convolución, evaluada en tareas de traducción automática. T5 \cite{raffel2020t5} plantea los problemas de procesamiento de lenguaje natural como tareas texto a texto con un único modelo codificador-decodificador. CodeT5 \cite{wang2021codet5} adapta ese enfoque al código: incorpora un objetivo de preentrenamiento que reconoce los identificadores definidos por el programador y una tarea de generación dual entre lenguaje natural y código. La biblioteca \texttt{transformers} \cite{wolf2020transformers} ofrece una interfaz común para cargar y ajustar estos modelos, y es la empleada en el proyecto.
+
+\section{Métricas de evaluación}
+\label{sec:metricas-evaluacion}
+
+La coincidencia exacta (\textit{exact match}) mide la proporción de salidas idénticas a la referencia. BLEU \cite{papineni2002bleu} es una métrica de traslape de \textit{n}-gramas creada para traducción automática. CodeBLEU \cite{ren2020codebleu} la extiende para código, combinando BLEU con la coincidencia de árboles de sintaxis abstracta y de flujo de datos, porque la exactitud perfecta es demasiado estricta y BLEU no considera las características sintácticas del código. En el presente proyecto se empleó la exactitud por coincidencia exacta, porque cada atributo tiene una única línea de campo esperada. Los intervalos de confianza de la exactitud se calcularon con el método de Wilson \cite{wilson1927} (véase la sección \ref{subsec:evaluacion-codet5-vs-tabla}).
+
+\section{Django ORM}
+\label{sec:django-orm}
+
+En Django, cada modelo es una clase de Python que hereda de \texttt{django.db.models.Model} y cada atributo del modelo representa un campo de la base de datos \cite{django2026models}. Las relaciones se declaran con \texttt{ForeignKey}, que exige el argumento \texttt{on\_delete} (por ejemplo, \texttt{CASCADE} o \texttt{SET\_NULL}) para definir el comportamiento ante el borrado del registro referenciado. La creación de las tablas se realiza mediante migraciones, con los comandos \texttt{makemigrations} y \texttt{migrate} \cite{django2026models}.
+
+La versión 6.1 incorpora \texttt{CompositePrimaryKey}, que permite declarar una clave primaria formada por varios campos \cite{django2026cpk}. Su documentación establece dos límites relevantes para este proyecto: \texttt{ForeignKey} no puede referenciar modelos con clave primaria compuesta (se propone \texttt{ForeignObject} como alternativa) y no se admite migrar hacia una clave primaria compuesta ni desde ella una vez creada la tabla \cite{django2026cpk}. Estos límites explican la restricción de clave foránea compuesta propia del proyecto y la limitación de la migración inicial descrita en la sección \ref{subsec:hallazgo-migraciones-orm}.
 
 \section{Idioms en el modelo conceptual}
 \label{sec:idioms-modelo-conceptual}
@@ -56,7 +90,7 @@ La utilización de este Idiom permite representar explícitamente la relación s
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.25\textwidth]{diagramas/erd_clasificacion/erd_clasificacion.png}
+    \includegraphics[width=0.25\textwidth]{diagramas/erd_clasificacion/erd_clasificacion.pdf}
     \caption{Representación en lenguaje ERD del patrón de clasificación. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-clasificacion}
 \end{figure}
@@ -71,7 +105,7 @@ Una característica de este Idiom es que no establece una cantidad fija de entid
 Asimismo, la composición puede utilizarse para representar diferentes configuraciones de un mismo concepto compuesto. Cuando el dominio requiere considerar cambios o variantes a lo largo del tiempo, es posible asociar información temporal al elemento resultante, permitiendo distinguir diferentes versiones o estados de la composición.
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.25\textwidth]{diagramas/erd_composicion/erd_composicion.png}
+    \includegraphics[width=0.25\textwidth]{diagramas/erd_composicion/erd_composicion.pdf}
     \caption{Representación en lenguaje ERD del patrón de composición. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-composicion}
 \end{figure}
@@ -89,7 +123,7 @@ En este sentido, el Idiom de Maestro-Detalle constituye un patrón útil para re
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.25\textwidth]{diagramas/erd_maestro_detalle/erd_maestro_detalle.png}
+    \includegraphics[width=0.25\textwidth]{diagramas/erd_maestro_detalle/erd_maestro_detalle.pdf}
     \caption{Representación en lenguaje ERD del patrón maestro-detalle. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-maestro-detalle}
 \end{figure}
@@ -105,7 +139,7 @@ Este patrón permite representar estructuras que requieren relaciones entre elem
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.45\textwidth]{diagramas/erd_reflexivo/erd_reflexivo.png}
+    \includegraphics[width=0.45\textwidth]{diagramas/erd_reflexivo/erd_reflexivo.pdf}
     \caption{Representación en lenguaje ERD del patrón reflexivo. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-reflexivo}
 \end{figure}
@@ -123,7 +157,7 @@ En consecuencia, el Idiom Reflexivo con historia permite combinar la capacidad d
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.55\textwidth]{diagramas/erd_reflexivo_historia/erd_reflexivo_historia.png}
+    \includegraphics[width=0.45\textwidth]{diagramas/erd_reflexivo_historia/erd_reflexivo_historia.pdf}
     \caption{Representación en lenguaje ERD del patrón reflexivo con historia. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-reflexivo-historia}
 \end{figure}
@@ -139,10 +173,120 @@ Este patrón permite expresar diferencias conceptuales entre tipos de entidades 
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.13\textwidth]{diagramas/erd_is_a/erd_is_a.png}
+    \includegraphics[width=0.33\textwidth]{diagramas/erd_is_a/erd_is_a.pdf}
     \caption{Representación en lenguaje ERD del patrón Is-A. Adaptado de Flores \cite{flores2006idioms}.}
     \label{fig:erd-is-a}
 \end{figure}
+
+\subsection{Sintaxis Textual de los Patrones de \textit{Idioms}}
+\label{subsec:sintaxis-idioms}
+
+Los patrones de \textit{Idioms} formalizados en el trabajo base (véase la referencia completa en \cite{flores2008recomposicion}) se expresan textualmente mediante una gramática procesada con \texttt{ANTLR} (verificada con \texttt{ANTLR} 4.13 sobre \texttt{idioms.g4} y \texttt{IdiomsLexerG4.g4}). Cada patrón admite orientaciones directa e inversa con la misma semántica relacional:
+
+\begin{itemize}
+    \item \textbf{Clasificación (\texttt{clasification}):} Vincula una entidad clasificada con un clasificador en orientación directa o inversa, con rol opcional entre paréntesis.
+    \item \textbf{Maestro-detalle (\texttt{masterdetail}):} Relaciona una entidad maestra con una entidad detalle en orientación directa o inversa.
+    \item \textbf{Composición (\texttt{composition}):} Agrupa dos o más componentes hacia una entidad compuesta en orientación directa o inversa.
+    \item \textbf{\textit{Is-a} (\texttt{is\_a}):} Vincula un supertipo con un subtipo en orientación directa o inversa.
+    \item \textbf{Reflexiva (\texttt{reflexive}):} Conecta una entidad consigo misma en orientación directa o inversa.
+    \item \textbf{Reflexiva histórica (\texttt{historic\_reflexive}):} Relaciona una entidad reflexiva con una entidad de historia mediante dos roles en orientación directa o inversa.
+\end{itemize}
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, caption={Ejemplos de sintaxis textual de los seis patrones de Idioms.}, label={lst:ejemplos-idioms}, literate={<}{{\textless}}1 {>}{{\textgreater}}1]
+Pais("nacionalidad") --{ User;
+User --|{ Phone;
+[User("user"), Rol("rol")] --|{ User_Rol;
+User --| Estudiante;
+Categoria("padre") <--;
+Teacher("manager") ("supervisor") ==|{ Teacherpartnership;
+\end{lstlisting}
+
+\subsection{Análisis Sintáctico y Correspondencia con \texttt{Django ORM}}
+\label{subsec:analisis-gramatica-correspondencia}
+
+Para evidenciar el análisis de la gramática y el árbol sintáctico (\textbf{OE1}), se verificó la traducción de un modelo de entrada con entidades y los seis patrones de \textit{Idioms} mediante \texttt{ANTLR} 4.13, la construcción del modelo semántico y la capa determinista hacia \texttt{models.py} (confirmando en el entorno de ejecución del proyecto con \texttt{buildSemanticModel} que se obtiene la misma salida semántica).
+
+\paragraph{Ejemplo de entrada y árbol de análisis sintáctico}
+A continuación se muestra la estructura de reglas principales (\texttt{root}, \texttt{header}, \texttt{body}, \texttt{entitytype}, \texttt{idiom} y \texttt{entity}) y un extracto del árbol sintáctico en notación \texttt{LISP} generado por \texttt{ANTLR} para las relaciones del ejemplo:
+
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, breaklines=true, breakatwhitespace=false, columns=fullflexible, literate={<}{{\textless}}1 {>}{{\textgreater}}1]
+(root (header language Django)
+ (body
+  (entitytype entity User { (attr name : string) , (attr age : int) })
+  ...
+  (idiom (clasification (classifier (entity Pais ( "nacionalidad" ))) --{ (classified (entity User)))) ;
+  (idiom (masterdetail (master (entity User)) --|{ (detail (entity Phone)))) ;
+  (idiom (is_a (supertype (entity User)) --| (subtype (entity Estudiante)))) ;
+  (idiom (historic_reflexive (reflexive_type (entity Teacher ( "manager" ))) ( "supervisor" ) ==|{ (history (entity Teacherpartnership)))) ;
+  (idiom (composition [ (composer (entity User ( "user" ))) , (composer (entity Rol ( "rol" ))) ] --|{ (composed (entity User_Rol)))) ;
+  (idiom (reflexive (entity Categoria ( "padre" )) <--)) ;))
+\end{lstlisting}
+
+\paragraph{Correspondencia entre gramática, modelo semántico y \texttt{Django ORM}}
+En el \textit{listener}, \texttt{is\_a} no registra rol; \texttt{masterdetail} toma el rol solo del detalle; \texttt{classification} toma el rol del clasificador o, si falta, del clasificado; y \texttt{historic\_reflexive} extrae ambos roles de sus posiciones sintácticas (rechazando el JSON si no hay exactamente dos roles).
+
+\shorthandoff{"}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Correspondencia entre reglas \texttt{ANTLR}, métodos del \textit{listener}, elementos en \texttt{semantic.json} y construcciones en \texttt{Django ORM}.}
+\label{tab:correspondencia-antl-django}
+\begin{tabular}{p{2.3cm}p{2.7cm}p{3.4cm}p{4.6cm}}
+\hline
+\textbf{Regla \texttt{ANTLR}} & \textbf{Método del \textit{listener}} & \textbf{Elemento en \texttt{semantic.json}} & \textbf{Construcción \texttt{Django} generada} \\
+\hline
+\texttt{entitytype} & \texttt{enterEntitytype} & \texttt{entities[]} con \texttt{name} & \texttt{class X(models.Model)} \\
+\texttt{identifier} & \texttt{enterIdentifier} & \texttt{entity.identifier} (\texttt{name}, \texttt{type}) & Clave primaria o secuencia (según estrategia) \\
+\texttt{attr} & \texttt{enterAttr} & \texttt{entity.attributes[]} (\texttt{name}, \texttt{type}) & Campo de modelo (según generación o tabla) \\
+\texttt{clasification} & \texttt{enterClasification} & \texttt{\{type: "classification", from, to, role\}} (opcional) & \texttt{ForeignKey(on\_delete=SET\_NULL, null=True)} en el clasificado \\
+\texttt{masterdetail} & \texttt{enterMasterdetail} & \texttt{\{type: "master-detail", from, to\}} & \texttt{ForeignKey(CASCADE)} + \texttt{CompositePrimaryKey} + \texttt{SequentialIdMixin} en el detalle \\
+\texttt{composition} & \texttt{enterComposition} & Una relación \texttt{composition} por componente & Una \texttt{ForeignKey(CASCADE)} por componente en \texttt{CompositePrimaryKey} \\
+\texttt{is\_a} & \texttt{enterIs\_a} & \texttt{\{type: "is-a", from, to\}} & \texttt{OneToOneField(primary\_key=True, CASCADE)} en el subtipo \\
+\texttt{reflexive} & \texttt{enterReflexive} & \texttt{\{type: "reflexive", from=to, role\}} (opcional) & \texttt{ForeignKey("self", SET\_NULL, null=True)} \\
+\texttt{historic\_reflexive} & \texttt{enterHistoric\_reflexive} & \texttt{\{type: "historic-reflexive", from, to, roles:[r1,r2]\}} & Dos \texttt{ForeignKey(CASCADE)} a la entidad + \texttt{CompositePrimaryKey} en la historia \\
+\hline
+\end{tabular}
+\end{table}
+\shorthandon{"}
+
+\section{Estado del arte y trabajos relacionados}
+\label{sec:trabajos-relacionados}
+
+Los trabajos relacionados se agrupan en dos líneas: los que describen cómo se transforma un modelo entidad-relación en estructuras relacionales y objetuales, y las herramientas que generan código a partir de un modelo o de una base de datos existente. La revisión permite ubicar el aporte del presente proyecto respecto de ambas.
+
+\subsection{Del modelo entidad-relación al modelo relacional y al ORM}
+\label{subsec:er-relacional-orm}
+
+Chen \cite{chen1976entity} introdujo el modelo entidad-relación como vista unificada de los datos. Teorey, Yang y Fry \cite{teorey1986logical} definieron una metodología de diseño lógico en la que los requisitos se conceptualizan con un modelo entidad-relación extendido y se transforman en relaciones mediante un conjunto de transformaciones básicas, organizadas según el tipo de relación resultante: relaciones de entidad, de entidad extendida y de asociación. Este trabajo establece el paso del diseño conceptual al esquema relacional, pero describe una metodología de diseño y no una herramienta que produzca código para un \textit{framework} concreto.
+
+Al llegar a los lenguajes orientados a objetos, la correspondencia entre tablas y clases introduce un segundo nivel de diferencias. Ireland et al. \cite{ireland2009classification} propusieron un marco conceptual que distingue cuatro clases de desajuste de impedancia objeto-relacional y mostraron que cada una requiere una estrategia de mapeo distinta. Fowler \cite{fowler2002poeaa} recopiló patrones de mapeo entre clases y tablas, entre ellos los relativos a claves foráneas y a herencia, que son la base de los ORM actuales.
+
+En el caso de \texttt{Django ORM}, la documentación de la versión 6.1 \cite{django2026cpk} indica que \texttt{CompositePrimaryKey} permite declarar claves primarias compuestas, pero que \texttt{ForeignKey} no puede referenciar modelos con clave primaria compuesta; como alternativa propone \texttt{ForeignObject}. Esta limitación afecta a las relaciones identificantes (maestro-detalle, composición y reflexiva histórica), que propagan la clave del padre a la clave del hijo. En el presente proyecto se resolvió mediante una restricción de clave foránea compuesta propia (véase la sección \ref{sec:resultados-restriccion-compuesta}).
+
+\subsection{Herramientas que generan código desde un modelo}
+\label{subsec:herramientas-generacion}
+
+Las herramientas revisadas siguen dos direcciones. Las de ingeniería inversa parten de una base de datos existente y producen modelos de código: \texttt{inspectdb} de Django genera modelos mediante la introspección de una base de datos y su documentación lo describe como un atajo, no como una generación definitiva \cite{django2026inspectdb}; \texttt{sqlacodegen} lee la estructura de una base de datos y genera código de modelos de SQLAlchemy, detectando relaciones de tipo muchos-a-uno, uno-a-uno y muchos-a-muchos \cite{sqlacodegen}; y \texttt{prisma db pull} puebla el esquema de Prisma con un modelo de datos que refleja el esquema vigente de la base de datos \cite{prisma2026introspection}. Las herramientas de la segunda dirección parten de un modelo: SAP PowerDesigner genera modelos de datos físicos y orientados a objetos a partir de modelos conceptuales y lógicos \cite{sap2026powerdesigner}, y el lenguaje JDL de JHipster permite declarar entidades y relaciones en un archivo del que se generan las entidades de la aplicación \cite{jhipster2026jdl}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Herramientas que generan código o modelos a partir de un modelo o de una base de datos.}
+\label{tab:herramientas-generacion}
+\begin{tabular}{p{2.6cm}p{2.9cm}p{3.6cm}p{4.2cm}}
+\hline
+\textbf{Herramienta} & \textbf{Entrada} & \textbf{Salida} & \textbf{Observación documentada} \\
+\hline
+\texttt{inspectdb} (Django) & Base de datos existente & Modelos de Django & Se presenta como atajo, no como generación definitiva \\
+\texttt{sqlacodegen} & Base de datos existente & Modelos de SQLAlchemy & Detecta relaciones uno-a-uno, muchos-a-uno y muchos-a-muchos \\
+\texttt{prisma db pull} & Base de datos existente & Esquema de Prisma & Refleja el esquema vigente de la base de datos \\
+SAP PowerDesigner & Modelo conceptual, lógico o físico & Otros modelos de datos, modelo orientado a objetos y código & Las claves de referencia se transforman por defecto en asociaciones muchos-a-muchos; no se generan vínculos de herencia desde claves de referencia y tablas \\
+JDL (JHipster) & Archivo con entidades y relaciones & Entidades de la aplicación JHipster & Declara entidades y relaciones en un lenguaje específico de dominio \\
+\hline
+\end{tabular}
+\end{table}
+
+En la documentación consultada no se identificó una herramienta que genere modelos de \texttt{Django ORM} a partir de un diagrama entidad-relación expresado con los \textit{Idioms}. Tampoco se encontró una que resuelva a la vez las claves primarias compuestas, las restricciones de clave foránea compuesta y la numeración secuencial de las relaciones identificantes. El presente proyecto aborda esta combinación mediante la gramática de \textit{Idioms}, una capa determinista para las claves y las relaciones y un modelo CodeT5 limitado a la asignación de campos de atributos.
 
 \section{Plataforma de desarrollo}
 \label{subsec:plataforma-desarrollo}
@@ -155,40 +299,74 @@ La Plataforma de Desarrollo se define como el entorno integrado de hardware y so
 \subsection{Características}
 \label{subsubsec:plataforma-caracteristicas}
 
-Las características de la plataforma deben enfocarse en cómo las tecnologías seleccionadas dan soporte a los requerimientos clave del proyecto: Generación de Código y Abstracción de Base de Datos.
+Las características de la plataforma reflejan cómo las tecnologías seleccionadas dan soporte a los requerimientos clave del proyecto: generación automatizada de código, abstracción de base de datos e integración con el ecosistema destino. El sistema se articula mediante Python y FastAPI para el servicio generador, TypeScript, React y ANTLR4 en el entorno cliente/diagramador, PyTorch y Hugging Face \texttt{transformers} para el modelo CodeT5, PostgreSQL para la validación de esquemas y Django como plataforma destino del código generado.
 
-\paragraph{A. Lenguaje de Programación (Python)}
-Se selecciona Python por su claridad sintáctica y su ecosistema avanzado para el desarrollo \textit{backend} y la inteligencia artificial.
+\paragraph{A. Lenguaje de Programación (Python) y Servicio Web (FastAPI)}
+Se emplea Python por su claridad sintáctica, su madurez en servicios \textit{backend} y su integración con el ecosistema de aprendizaje profundo. El servicio generador se construye con \textbf{FastAPI}, exponiendo los \textit{endpoints} necesarios para recibir el contrato semántico, coordinar la traducción híbrida y devolver los archivos generados.
 
 \begin{itemize}
-    \item \textbf{Legibilidad y Mantenibilidad:} Su sintaxis simple facilita la implementación y el mantenimiento de algoritmos complejos, como el que realizará la Gramática Simple para convertir los \textit{Tokens} de la IA a código Django.
-    \item \textbf{Ecosistema de ML/DL:} Proporciona un soporte inigualable para la capa de IA a través de librerías como PyTorch o TensorFlow y el ecosistema Hugging Face para la implementación de CodeT5.
+    \item \textbf{Legibilidad y Mantenibilidad:} Su sintaxis facilita la implementación y el mantenimiento tanto del orquestador y las reglas determinísticas de ensamblado como de los módulos de apoyo.
+    \item \textbf{Ecosistema de ML/DL:} Proporciona soporte nativo para la capa de inteligencia artificial mediante PyTorch y el ecosistema Hugging Face para la carga e inferencia de CodeT5.
 \end{itemize}
 
-\paragraph{B. Framework de Desarrollo (Django)}
-Django es el \textit{framework} web de alto nivel elegido porque es el destino final del código generado por el módulo. Su Mapeo Objeto-Relacional (ORM) es una de sus características más potentes. Elegir Django como plataforma de desarrollo y como \textit{output} final garantiza que el código generado sea coherente y fácil de integrar en el ecosistema dominante de Python.
+\paragraph{B. Framework Destino (Django)}
+Django es el \textit{framework} web de alto nivel al que se dirige el código generado por el sistema, no la plataforma donde se ejecuta el servicio generador. Su Mapeo Objeto-Relacional (ORM) constituye el destino final de las entidades, atributos, relaciones y restricciones producidas, garantizando coherencia con las convenciones de Django para su posterior migración y validación en bases de datos como PostgreSQL.
 
 \paragraph{C. Componentes de Inteligencia Artificial (CodeT5)}
-Se incorpora la infraestructura necesaria para la generación automatizada de la capa de persistencia se empleó el modelo CodeT5, una arquitectura basada en codificador-decodificador preentrenada con consciencia de identificadores para tareas de ingeniería de software \cite{wang2021codet5}.
+Para la generación de las líneas de definición de campos de las entidades se empleó CodeT5, un modelo codificador-decodificador preentrenado \cite{wang2021codet5}, complementado por la capa determinística que calcula claves, relaciones y ensambla los archivos finales.
 
 \begin{itemize}
-    \item \textbf{Librerías de Transformación:} Uso de la librería Hugging Face \texttt{transformers} para cargar el modelo CodeT5. Esta librería estandariza la interacción con modelos de \textit{Deep Learning} de código abierto.
-    \item \textbf{Procesamiento de Tensores:} Utilización del \textit{framework} PyTorch o TensorFlow como \textit{backend} para ejecutar las operaciones matemáticas necesarias para la inferencia y el ajuste fino (\textit{fine-tuning}) del modelo CodeT5 en el entorno local.
+    \item \textbf{Librerías de Transformación:} Uso de la librería Hugging Face \texttt{transformers} para cargar y ejecutar el modelo CodeT5 ajustado (\textit{fine-tuned}).
+    \item \textbf{Procesamiento de Tensores:} Utilización de PyTorch 2.x junto con \texttt{transformers} 4.57.6 para ejecutar las operaciones de inferencia y ajuste fino del modelo.
 \end{itemize}
 
 \subsection{Herramientas}
 \label{subsubsec:plataforma-herramientas}
 
-Este apartado describe las herramientas de software de apoyo que son fundamentales para la construcción, el control de calidad, el análisis de la estructura de entrada y la gestión colaborativa del código.
+Este apartado describe las herramientas y tecnologías empleadas para el modelado, el análisis sintáctico y semántico, la validación de esquemas y el soporte de desarrollo del proyecto.
 
-\paragraph{ANTLR (ANother Tool for Language Recognition)}
-ANTLR es un generador de \textit{parsers} de código abierto, diseñado para construir analizadores léxicos (\textit{lexers}), sintácticos (\textit{parsers}) y recorredores de árboles (\textit{tree-walkers}) a partir de una gramática formal \cite{parr2013definitive}. En el ámbito de la ingeniería de software, esta herramienta se utiliza para procesar Lenguajes Específicos de Dominio (\textit{DSLs}), transformando representaciones textuales o visuales abstractas en estructuras de datos procesables \cite{fowler2010dsl}. 
+\paragraph{Cliente Web (TypeScript y React) y ANTLR4}
+En el lado cliente, la interfaz de diagramación se construye con TypeScript y React para el modelado visual basado en \textit{Idioms}. ANTLR4 es un generador de \textit{parsers} de código abierto empleado para construir analizadores léxicos y sintácticos a partir de una gramática formal \cite{parr2013definitive}, una práctica habitual en el procesamiento de Lenguajes Específicos de Dominio (\textit{DSLs}) \cite{fowler2002poeaa}. En la arquitectura implementada, ANTLR4 genera el analizador a partir de la gramática de \textit{Idioms} y produce el árbol sintáctico de entrada; un \textit{listener} (\texttt{CodeT5InputBuilder}) recorre dicho árbol para construir la representación semántica intermedia (\texttt{semantic.json}), cuya validez se comprueba en \texttt{contract.py} antes de la generación de código.
 
-En la presente arquitectura, ANTLR cumple el rol crítico de procesar la gramática de \textit{Idioms} y construir el Árbol Sintáctico Abstracto (\textit{AST}), asegurando que la entrada estructurada que recibe el modelo de inteligencia artificial cumpla rigurosamente con las reglas formales del modelado conceptual antes de la traducción de código.
-ANTLR es la tecnología que procesa la Gramática de \textit{Idioms} y genera el Árbol Sintáctico de Entrada. Es crucial porque valida sintácticamente el diagrama Entidad-Relación, asegurando que el \textit{input} que recibe CodeT5 sea una estructura de datos formalmente correcta, lo que es un pre-requisito para cualquier traducción determinista.
+\paragraph{Motor de Base de Datos (PostgreSQL)}
+PostgreSQL se utiliza como sistema gestor de base de datos relacional en los escenarios de prueba y validación para comprobar la ejecución de las migraciones de Django y el comportamiento de las tablas, claves y restricciones generadas.
 
 \paragraph{Sistema de Control de Versiones (Git)}
-Git es un sistema de control de versiones distribuido que rastrea los cambios en el código fuente durante el desarrollo. Permite gestionar las múltiples iteraciones del proyecto, facilitando la colaboración (si es necesaria) y asegurando un historial de cambios.
+Git es un sistema de control de versiones distribuido que rastrea los cambios en el código fuente durante el desarrollo, permitiendo gestionar las iteraciones del proyecto y mantener un historial trazable de modificaciones.
 
 \paragraph{Entorno de Desarrollo Integrado (IDE) y Entorno Virtual}
-Se utilizan herramientas específicas para facilitar la codificación en Python y la gestión de dependencias complejas. Los IDEs de Python (ej., VS Code o PyCharm) proveen capacidades avanzadas de depuración, autocompletado y análisis de código estático, críticos para trabajar con \textit{frameworks} complejos como Django y librerías de \textit{Deep Learning} como PyTorch. Se combina con entornos virtuales (ej., \texttt{venv} o \texttt{conda}) que aíslan las dependencias del proyecto (incluyendo las versiones específicas) para evitar conflictos con otros proyectos del sistema.
+Se emplean entornos de desarrollo como Visual Studio Code o PyCharm para la escritura, depuración y análisis estático del código en Python y TypeScript, junto con entornos virtuales (\texttt{venv} o \texttt{conda}) para aislar las dependencias del servicio, del modelo y de las pruebas.
+
+\section{Definiciones}
+\label{sec:definiciones}
+
+Este glosario incluye los conceptos técnicos fundamentales del Área de Bases de Datos, la Ingeniería de Lenguajes, el \textit{Machine Learning} aplicado a código y las tecnologías de desarrollo web, esenciales para la comprensión del sistema propuesto.
+
+\subsection{Conceptos de Ingeniería de Lenguajes y Parsing}
+\label{subsec:def-lenguajes-parsing}
+
+\begin{itemize}
+    \item \textbf{Gramática de \textit{Idioms}:} Conjunto formal de reglas que define la estructura sintáctica del lenguaje de modelado de datos utilizado en el Diagramador. Estas reglas establecen cómo deben expresarse las descripciones del diseño Entidad-Relación (E-R) para que puedan ser procesadas por el analizador.
+    \item \textbf{Árbol de Análisis (\textit{Parse Tree}):} Estructura jerárquica generada por el analizador sintáctico de ANTLR4, que representa la estructura gramatical de la entrada escrita en \textit{Idioms}. Este árbol conserva la información necesaria para recorrer los elementos reconocidos por la gramática y constituye la entrada que procesa el componente \texttt{CodeT5InputBuilder}.
+    \item \textbf{\textit{Parser} / Analizador Sintáctico:} Componente de software generado por ANTLR4 a partir de la gramática de \textit{Idioms}. Su función es analizar la entrada y comprobar que cumple las reglas sintácticas definidas, produciendo un árbol de análisis (\textit{Parse Tree}). Las verificaciones de carácter semántico se realizan posteriormente mediante el componente \texttt{contract.py}.
+    \item \textbf{Representación Semántica Intermedia (\texttt{semantic.json}):} Estructura de datos generada por el componente \texttt{CodeT5InputBuilder} mediante el recorrido del árbol de análisis. Organiza la información del modelo conceptual en una representación estructurada que posteriormente es sometida a verificaciones semánticas mediante \texttt{contract.py}.
+\end{itemize}
+
+\subsection{Conceptos de Inteligencia Artificial y Generación de Código}
+\label{subsec:def-ia-codigo}
+
+\begin{itemize}
+    \item \textbf{CodeT5:} Modelo de lenguaje preentrenado basado en la arquitectura \textit{Transformer} (codificador-decodificador), especializado en la comprensión y generación de código fuente con consciencia de identificadores \cite{wang2021codet5}.
+    \item \textbf{Ajuste Fino (\textit{Fine-tuning}):} Proceso de reentrenamiento supervisado de un modelo de lenguaje preentrenado utilizando un conjunto de datos específico del dominio, permitiendo especializar su capacidad de traducción hacia la estructura de Django ORM.
+    \item \textbf{Arquitectura Híbrida:} Patrón de diseño de software que combina modelos estocásticos (como las redes neuronales para la generación de entidades) con motores determinísticos basados en reglas formales (para el procesamiento exacto de relaciones).
+\end{itemize}
+
+\subsection{Conceptos de Persistencia, ORM y Plataforma}
+\label{subsec:def-persistencia-orm}
+
+\begin{itemize}
+    \item \textbf{ORM (Mapeo Objeto-Relacional):} Técnica de programación que proporciona una capa de abstracción entre un SGBD Relacional y un lenguaje de programación Orientado a Objetos (Python), permitiendo interactuar con la BD usando objetos, clases y métodos.
+    \item \textbf{Capa de Persistencia:} El segmento de código y la infraestructura (la BD) dedicados exclusivamente a la gestión de datos, incluyendo su almacenamiento, recuperación y mantenimiento a largo plazo.
+    \item \textbf{Restricción de Integridad:} Regla aplicada a los datos o las relaciones de la BD para garantizar que la información sea válida y coherente (ej., \texttt{unique=True}, \texttt{on\_delete=CASCADE}).
+    \item \textbf{FastAPI:} \textit{Framework} web moderno y de alto rendimiento basado en Python, utilizado para construir el servicio \textit{backend} desacoplado que expone el motor de traducción y procesa las peticiones del cliente.
+\end{itemize}

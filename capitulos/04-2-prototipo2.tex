@@ -2,117 +2,7 @@
 \section{Arquitectura híbrida para la generación de Django ORM}
 \label{sec:segundo-prototipo}
 
-A partir de los hallazgos y limitaciones identificadas en el primer prototipo —donde la inferencia puramente neuronal de CodeT5 mostró inestabilidad y falta de determinismo al traducir relaciones complejas y Claves Primarias (PK)—, se diseñó e implementó un segundo prototipo basado en una \textbf{arquitectura híbrida}.
-
-\subsection{Arquitectura general y justificación de diseño}
-\label{subsec:p2-arquitectura}
-
-La arquitectura híbrida establece una clara separación de responsabilidades entre el modelo generativo y una capa de procesamiento determinístico en Python:
-\begin{itemize}
-    \item \textbf{CodeT5 (Especializado en Atributos):} Mantiene la responsabilidad de traducir únicamente el conjunto de atributos simples de una sola entidad a sus correspondientes campos de Django ORM (ej., \texttt{IntegerField}, \texttt{CharField}).
-    \item \textbf{Capa Determinística (Especializada en Estructura y Relaciones):} Procesa de forma algorítmica la validación del contrato, el cálculo de PK simples y compuestas, la propagación de llaves, la aplicación de reglas relacionales para los \textit{Idioms}, el manejo de restricciones de integridad y la construcción final del archivo \texttt{models.py}.
-\end{itemize}
-
-Ambos componentes interactúan exclusivamente mediante el intercambio de estructuras de datos (arreglos de campos en JSON) sin compartir espacio de memoria o código, garantizando un acoplamiento débil.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.65\textwidth]{diagramas/arquitectura_hibrida_p2/arquitectura_hibrida_p2.png}
-    \caption{Arquitectura híbrida combinando CodeT5 y la capa determinística en Python.}
-    \label{fig:arquitectura-hibrida-p2}
-\end{figure}
-
-\newpage
-\subsection{Arquitectura del Sistema (Modelo C4)}
-\label{subsec:arquitectura-c4}
-
-Con el propósito de documentar la arquitectura de software de manera clara, jerárquica y estandarizada, se adopta la notación del modelo C4 (\textit{Context, Containers, Components, and Code}). Esta metodología permite visualizar la solución desde una perspectiva macroscópica de interacción con el entorno hasta el desglose interno de sus módulos de procesamiento.
-
-\subsubsection{Simbología y Convenciones Gráficas}
-Para facilitar la lectura de los diagramas arquitectónicos presentados en esta sección, la Tabla~\ref{tab:leyenda-c4} establece el significado semántico de los elementos y códigos de color empleados conforme al estándar de notación C4.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Leyenda de elementos y código de colores utilizados en los diagramas C4.}
-    \label{tab:leyenda-c4}
-    \begin{tabular}{|p{3.5cm}|p{3.4cm}|p{7.3cm}|}
-        \hline
-        \textbf{Elemento} & \textbf{Muestra Visual} & \textbf{Significado en la Arquitectura} \\
-        \hline
-        \textbf{Actor / Persona} & \colorbox{c4Persona}{\rule{0.45cm}{0.45cm}} \small Azul oscuro & Rol de usuario humano que interactúa directamente con las interfaces del sistema. \\
-        \hline
-        \textbf{Sistema Principal} & \colorbox{c4Sistema}{\rule{0.45cm}{0.45cm}} \small Azul medio & Sistema de software desarrollado como núcleo de este proyecto de grado (\textit{Django Generator}). \\
-        \hline
-        \textbf{Sistema Externo} & \fcolorbox{c4BordeExterno}{c4Externo}{\rule{0.42cm}{0.42cm}} \small Gris & Herramientas, aplicaciones o motores de bases de datos externos con los que se integra el sistema. \\
-        \hline
-        \textbf{Relación / Flujo} & \texttt{--{}>} \small Línea punteada & Dirección de la dependencia, comunicación o intercambio de artefactos entre elementos. \\
-        \hline
-    \end{tabular}
-\end{table}
-
-\subsubsection{Nivel 1: Diagrama de Contexto del Sistema}
-\label{subsec:c4-contexto}
-
-El diagrama de contexto (Figura~\ref{fig:c4-contexto}) sitúa al sistema desarrollado dentro de su ecosistema operativo, identificando al usuario principal y las fronteras con los sistemas externos que intervienen en el ciclo de vida del modelado y la persistencia de datos.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.78\textwidth]{diagramas/c4_contexto.PNG}
-    \caption{Diagrama de Contexto (Nivel 1 - Modelo C4) del sistema \textit{Django Generator}.}
-    \label{fig:c4-contexto}
-\end{figure}
-
-Como se ilustra en la Figura~\ref{fig:c4-contexto}, la interacción entre los actores y sistemas se articula mediante el siguiente flujo:
-
-\begin{itemize}
-    \item \textbf{Diseñador de modelos ER (Actor):} Representa al desarrollador o arquitecto de software con conocimientos en modelado Entidad-Relación que inicia el diseño conceptual de la base de datos e integra posteriormente los artefactos generados en su aplicación destino.
-    \item \textbf{Idioms Designer (Sistema Externo):} Herramienta visual de diagramación donde el usuario construye el esquema conceptual aplicando patrones estructurales (\textit{Idioms}). Este sistema serializa el diagrama en una representación intermedia (\texttt{semantic.json}) y la envía al generador para recibir de vuelta los archivos de código fuente.
-    \item \textbf{Django Generator (Sistema Principal):} Constituye el núcleo desarrollado en esta investigación. Encapsula la lógica híbrida (determinística y basada en aprendizaje profundo) responsable de interpretar la representación semántica y traducirla automáticamente en archivos válidos para Django ORM (\texttt{models.py}, \texttt{idiom\_constraints.py} y \texttt{idiom\_sequences.py}).
-    \item \textbf{Proyecto Django del usuario y PostgreSQL (Sistemas Externos):} Representan el entorno de destino donde el diseñador incorpora los archivos generados. A través del motor de migraciones de Django (\texttt{makemigrations} y \texttt{migrate}), las definiciones orientadas a objetos se materializan finalmente en tablas, claves y restricciones físicas dentro del gestor PostgreSQL.
-\end{itemize}
-
-\subsubsection{Nivel 2: Diagrama de Contenedores del Sistema}
-\label{subsec:c4-contenedores}
-
-El diagrama de contenedores (Figura~\ref{fig:c4-contenedores}) descompone la frontera del sistema \textit{Django Generator} para mostrar las unidades ejecutables y artefactos de almacenamiento que intervienen en la traducción del esquema conceptual, así como los protocolos y responsabilidades de cada parte.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/c4_contenedores.PNG}
-    \caption{Diagrama de Contenedores (Nivel 2 - Modelo C4) del sistema \textit{Django Generator}.}
-    \label{fig:c4-contenedores}
-\end{figure}
-
-La distribución de responsabilidades y flujos entre contenedores se organiza de la siguiente manera:
-
-\begin{itemize}
-    \item \textbf{Idioms Designer (Sistema Externo):} Inicia la comunicación mediante peticiones \texttt{HTTP/JSON}, enviando la representación conceptual (\texttt{semantic.json}) y recibiendo los archivos generados para su posterior integración.
-    \item \textbf{Servicio generador (Contenedor Python / FastAPI):} Expone la API HTTP que recibe el modelo E-R, coordina el flujo de traducción, consulta los atributos de cada entidad y ensambla los archivos de salida para Django.
-    \item \textbf{Archivos del modelo CodeT5 (Contenedor en sistema de archivos con PyTorch/Transformers):} Almacena los pesos y recursos del modelo ajustado (\textit{fine-tuned}), encargado exclusivamente de traducir los atributos de cada entidad a campos de Django ORM, sin generar claves primarias ni foráneas.
-\end{itemize}
-
-\subsubsection{Nivel 3: Diagrama de Componentes del Servicio Generador}
-\label{subsec:c4-componentes}
-
-El diagrama de componentes (Figura~\ref{fig:c4-componentes}) detalla la organización interna del contenedor \textit{Servicio generador}, evidenciando la separación de responsabilidades entre la exposición HTTP, la orquestación del flujo, el procesamiento determinístico, la inferencia con CodeT5 y la validación de resultados.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.92\textwidth]{diagramas/c4_componentes.PNG}
-    \caption{Diagrama de Componentes (Nivel 3 - Modelo C4) del \textit{Servicio generador}.}
-    \label{fig:c4-componentes}
-\end{figure}
-
-La arquitectura interna del servicio se estructura en los siguientes componentes:
-
-\begin{itemize}
-    \item \textbf{API HTTP (\texttt{app.py}, \texttt{core.py}):} Expone los \textit{endpoints} \texttt{/generate} y \texttt{/health} mediante FastAPI, valida las solicitudes entrantes, aplica límites de uso, supervisa el estado del modelo y delega la generación al orquestador.
-    \item \textbf{Orquestador (\texttt{pipeline.py}):} Coordina la secuencia de etapas de traducción, registra o informa la etapa en caso de error y retorna los archivos generados en memoria.
-    \item \textbf{Mapeo determinístico (\texttt{contract.py}, \texttt{keys.py}, \texttt{plans.py}):} Verifica el cumplimiento del contrato semántico, resuelve claves primarias y propagación de relaciones, traduce los \textit{idioms} a campos y construye la estructura principal de \texttt{models.py}.
-    \item \textbf{Proveedor de campos CodeT5 (\texttt{codet5\_fields.py}, \texttt{prompts.py}):} Construye las instrucciones (\textit{prompts}) mediante segmentación y lotes, consulta el modelo ajustado en el sistema de archivos y devuelve una línea de código de campo por atributo.
-    \item \textbf{Validador de campos (\texttt{fields\_check.py}):} Verifica que la salida devuelta por el proveedor coincida en cantidad, nombres, orden y tipo esperado con los atributos solicitados.
-    \item \textbf{Plantillas de apoyo (\texttt{idiom\_constraints.py}, \texttt{idiom\_sequences.py}):} Incorpora los módulos complementarios de soporte asociados a claves foráneas compuestas e identificadores secuenciales que acompañan a \texttt{models.py}.
-\end{itemize}
+A partir de los hallazgos y limitaciones identificadas en el primer prototipo —donde la inferencia puramente neuronal de CodeT5 mostró inestabilidad y dificultades de generalización al traducir relaciones del \textit{idiom} ``clasificación'' (especialmente en escenarios con múltiples relaciones y asignación de claves foráneas)—, se diseñó e implementó un segundo prototipo basado en una \textbf{arquitectura híbrida}, delegando el cálculo determinístico de claves (incluidas claves primarias y compuestas) y relaciones a reglas explícitas.
 
 \subsection{Evolución del modelo de IA y Dataset v6}
 \label{subsec:p2-dataset-v6}
@@ -124,51 +14,115 @@ Se desarrolló un generador sintético automatizado en Python (\texttt{dataset\_
 
 \begin{itemize}
     \item \textbf{Instrucción Fija:} \textit{``Generate Django model fields from the entity attributes.''}
-    \item \textbf{Formato de Entrada Compacto:} Eliminación de metadatos no esenciales (identificadores y relaciones), enviando únicamente el nombre de la entidad y sus atributos (ej., \texttt{\{"name":"User", "attributes":[\{"name":"age", "type":"int"\}]\}}).
+    \item \textbf{Formato de Entrada Compacto:} Eliminación de metadatos no esenciales (identificadores y relaciones), enviando únicamente el nombre de la entidad y sus atributos (ej., \verb|{"name":"User","attributes":[{"name":"age","type":"int"}]}|).
     \item \textbf{Mapeo Semántico Desacoplado:} Se asignaron tipos de datos semánticos al azar independientes del nombre del atributo para que la red neuronal aprendiera la relación tipo-campo y no una memorización por nombre.
     \item \textbf{División sin Solapamiento:} Se dividieron 300 ejemplos con semilla fija en conjuntos de Entrenamiento (200), Validación (50) y Fuera de Distribución / OOD (50) con nombres que jamás aparecieron en el entrenamiento.
 \end{itemize}
 
 \subsubsection{Entrenamiento y Resultados de Inferencia (v6)}
-El entrenamiento se ejecutó en la plataforma en la nube Google Colab \cite{googlecolab}, haciendo uso de aceleración por hardware mediante una unidad de procesamiento gráfico NVIDIA T4. Evaluado con un conjunto de 50 ejemplos de validación y 50 ejemplos en pruebas fuera de distribución (\textit{OOD}), el modelo alcanzó un \textbf{$100\%$ de Exact Match}, logrando replicar con absoluta precisión los nombres, las clases de campo y la cantidad exacta de atributos definidos en el contrato.
+\label{subsec:entrenamiento-v6}
 
-Un experimento negativo de control confirmó la hipótesis de diseño: al intentar enviar múltiples entidades o el JSON completo dentro del mismo \textit{prompt}, el modelo perdió atributos y confundió nombres de clases con campos. Por ello, se consolidó la regla de **una llamada por entidad**.
+El entrenamiento de la versión v6 se ejecutó en Google Colab \cite{googlecolab} sobre una GPU NVIDIA T4 (con \texttt{fp32} y \texttt{bf16=False} para evitar inestabilidades numéricas en T5), partiendo de \texttt{Salesforce/codet5-base} y organizando el proceso en pasadas con reanudación automática desde el último \textit{checkpoint} disponible en \texttt{/content/checkpoints} y guardado final en Drive. Los límites de secuencia (\texttt{MAX\_INPUT} y \texttt{MAX\_OUTPUT}) se determinaron a partir de las longitudes tokenizadas reales del \textit{dataset} redondeadas a múltiplos de 64 (con tope en 512), y la evaluación final se realizó con generación por haz (\texttt{num\_beams=4}) sobre 50 ejemplos de validación y 50 ejemplos fuera de distribución (\textit{OOD}), alcanzando un \textbf{$100\%$ de Exact Match} (\texttt{50/50} en ambos conjuntos) y replicando con exactitud los nombres, tipos de campo y cantidad de atributos.
+
+Un experimento negativo de control sobre \texttt{semantic2.json} (8 entidades y 10 campos esperados) confirmó la hipótesis de diseño: al enviar todas las entidades en un solo \textit{prompt} (208 tokens de entrada, 161 de salida), el modelo generó 12 líneas, omitió 7 de los 10 campos esperados y produjo 9 líneas sobrantes o incorrectas (llegando a tratar nombres de entidades como \texttt{Pais}, \texttt{Phone}, \texttt{Estudiante} o \texttt{Teacher} como campos). En cambio, al procesar \textbf{una entidad por llamada} (entre 32 y 45 tokens por entidad), obtuvo \textbf{8/8 entidades correctas}. El código del cuaderno de entrenamiento y el resumen de trazabilidad de la pérdida se presentan en el Anexo~\ref{anx:entrenamiento-codet5-v6}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Configuración de entrenamiento, hiperparámetros y resultados obtenidos en CodeT5 v6.}
+\label{tab:hiperparametros-v6}
+\begin{tabular}{p{0.34\textwidth}p{0.60\textwidth}}
+\hline
+\textbf{Parámetro / Métrica} & \textbf{Valor en v6} \\
+\hline
+Modelo base & \texttt{Salesforce/codet5-base} (semilla \texttt{42}) \\
+Épocas máximas y \textit{early stopping} & 15 épocas completadas (375 pasos); parada temprana configurada con paciencia de 3 (\texttt{metric\_for\_best\_model="eval\_loss"}) \\
+Tasa de aprendizaje (\texttt{learning\_rate}) & $1\times 10^{-4}$ (\texttt{warmup\_ratio=0.05}, \texttt{weight\_decay=0.01}) \\
+Tamaño de lote (\textit{batch size}) & 8 por dispositivo (\texttt{gradient\_accumulation\_steps=1}) \\
+Longitud máxima entrada / salida & \texttt{MAX\_INPUT} y \texttt{MAX\_OUTPUT} dinámicos (múltiplos de 64, máx.\ 512) \\
+Estrategia de pasadas y \textit{checkpoints} & Entrenamiento con reanudación desde \texttt{checkpoint-*} y soporte multi-pasada \\
+Pérdida de entrenamiento / validación final & \texttt{train\_loss} $= 0.1190$; \texttt{eval\_loss} final $= 6.27\times 10^{-6}$ (época 15) \\
+Tiempo total de entrenamiento & $755.10\,\mathrm{s}$ ($\approx 12.6\,\mathrm{min}$, \texttt{3.97} muestras/s) \\
+Exact Match en validación (\textit{val}) & $100\%$ (\texttt{50/50}) \\
+Exact Match fuera de distribución (\textit{OOD}) & $100\%$ (\texttt{50/50}) \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{Resultados del experimento negativo de control sobre \texttt{semantic2.json} (8 entidades, 10 campos esperados).}
+\label{tab:experimento-control-c413}
+\begin{tabular}{p{0.26\textwidth}p{0.26\textwidth}p{0.42\textwidth}}
+\hline
+\textbf{Condición de prueba} & \textbf{Resultado cuantitativo} & \textbf{Comportamiento observado} \\
+\hline
+Envío conjunto (1 \textit{prompt}, 208 tokens) & 12 líneas generadas; 7 faltantes y 9 sobrantes o incorrectos (de 10 esperados) & Omite atributos requeridos y mezcla o emite nombres de entidades como campos (\texttt{Pais}, \texttt{Phone}, \texttt{Estudiante}, \texttt{Teacher}). \\
+Una llamada por entidad (8 peticiones, 32--45 tokens) & 8/8 entidades correctas & Coincidencia exacta en campos y tipos para \texttt{User}, \texttt{Pais}, \texttt{Phone}, \texttt{Estudiante}, \texttt{Teacher}, \texttt{Teacherpartnership}, \texttt{Rol} y \texttt{User\_Rol}. \\
+\hline
+\end{tabular}
+\end{table}
+
 
 \subsection{Capa determinística de traducción}
 \label{subsec:p2-capa-deterministica}
 
-Desarrollada en Python puro sin dependencias de librerías de \textit{Deep Learning}, la capa determinística (\texttt{deterministic\_layer/}) se validó mediante 63 pruebas unitarias y consta de los siguientes componentes secuenciales:
+Desarrollada en \texttt{Python} puro sin dependencias de librerías de \textit{deep learning}, la capa determinística (\texttt{deterministic\_layer/}) se verificó mediante 128 pruebas unitarias (con 99 \% de cobertura de líneas y ramas en \texttt{deterministic\_layer/deterministic/}, además de 28 pruebas de integración contra \texttt{PostgreSQL} 16.2) y constó de los siguientes componentes secuenciales:
 
 \begin{enumerate}
-    \item \textbf{\texttt{contract.py} (Validación):} Analiza la sintaxis del \texttt{semantic.json}, validando palabras reservadas, ausencia de caracteres especiales no ASCII, consistencia en roles y detección de dependencias circulares.
-    \item \textbf{\texttt{keys.py} (Cálculo de PK y Propagación):} Realiza el ordenamiento topológico del modelo conceptual. Asigna \texttt{AutoField} a entidades sin identificador explícito, o define la PK manual según los atributos especificados. Maneja las relaciones identificantes (donde la PK del padre se propaga a la PK del hijo).
-    \item \textbf{\texttt{plans.py} (Traducción de Relaciones):} Aplica las reglas estructurales para los 6 patrones de \textit{Idioms}:
-    \begin{itemize}
-        \item \textit{Classification:} Genera un campo \texttt{ForeignKey} en la entidad origen con regla \texttt{SET\_NULL}.
-        \item \textit{Master-Detail / Composition:} Propaga la clave foránea con borrado en cascada (\texttt{CASCADE}) integrada dentro de la clave primaria compuesta del hijo.
-        \item \textit{Is-A:} Genera un \texttt{OneToOneField(primary\_key=True)} en el subtipo apuntando al supertipo.
-        \item \textit{Historic-Reflexive:} Genera dos claves foráneas con \texttt{CASCADE} hacia la entidad reflexiva correspondientes a cada rol definido.
-    \end{itemize}
-    \item \textbf{\texttt{generate.py} (Orquestador):} Valida el diagrama de entrada, invoca a CodeT5 para la generación de atributos, verifica los arreglos resultantes con \texttt{fields\_check.py} y ensambla el archivo \texttt{models.py} final.
+    \item \textbf{\texttt{contract.py} (Validación):} Analizó la sintaxis del \texttt{semantic.json}, validando palabras reservadas, ausencia de caracteres no ASCII, consistencia en roles y detección de dependencias circulares. En el patrón \textit{reflexive} exigió como máximo un rol; en \textit{historic-reflexive} exigió exactamente dos roles; en ambos casos rechazó de forma explícita las claves primarias compuestas.
+    \item \textbf{\texttt{keys.py} (Cálculo de PK y Propagación):} Realizó el ordenamiento topológico del modelo conceptual, asignó \texttt{AutoField} cuando no existió identificador explícito o definió la clave primaria según los atributos indicados y propagó claves en relaciones identificantes. Un identificador entero (\texttt{identifier.type == "int"}) se trató como clave automática (\texttt{\_own\_column:auto}), por lo que con la estrategia \texttt{sequence} (predeterminada) no se conservó un valor entero manual como clave primaria; solo un identificador de otro tipo (por ejemplo, texto) produjo una clave primaria compuesta manual.
+    \item \textbf{\texttt{plans.py} (Traducción de Relaciones):} Aplicó las reglas estructurales para los 6 patrones de \textit{Idioms} (Tabla~\ref{tab:reglas-6-idioms}), apoyándose en \texttt{idiom\_sequences.py} y \texttt{idiom\_constraints.py} (donde \texttt{to\_model} se resolvió con \texttt{model.\_meta.app\_label} y \texttt{to\_model.split(".")[-1]}). Admitió dos estrategias de clave seleccionables mediante \texttt{pk\_strategy} o \texttt{--pk-strategy}: \texttt{sequence} (predeterminada, con \texttt{CompositePrimaryKey} e identificador entero gestionado por \texttt{SequentialIdMixin}) y \texttt{surrogate} (\texttt{AutoField(primary\_key=True)} más \texttt{UniqueConstraint} sobre las columnas de la clave). Con \texttt{sequence}, la opción \texttt{--unique-sequence} añadió \texttt{unique=True} a la columna del contador (a costa de un índice único adicional), mientras que \texttt{surrogate} evitó el bloqueo de tabla (\texttt{LOCK TABLE ... IN EXCLUSIVE MODE}) propio de \texttt{MAX(columna) + 1} en \texttt{SequentialIdMixin}, a cambio de no mantener la clave del diagrama como clave primaria del modelo.
+    \item \textbf{\texttt{generate.py} (Orquestador):} Validó el diagrama de entrada, invocó a \textit{CodeT5} para la generación de atributos, verificó las listas resultantes con \texttt{fields\_check.py} y ensambló el archivo \texttt{models.py} final.
 \end{enumerate}
+
+\paragraph{Decisión sobre \texttt{CASCADE} en \textit{historic-reflexive}}
+En \textit{historic-reflexive}, las dos claves foráneas de la historia se generaron con \texttt{on\_delete=CASCADE}. Esta decisión partió de considerar cada fila de la historia como un registro vinculado a dos instancias de la entidad reflexiva que pierde sentido si se elimina alguna de las partes (como ocurrió en las tablas de transición entre tipos del caso de estudio). El costo de esta regla es que borrar una entidad elimina los registros históricos asociados, lo que se comprobó en \texttt{test\_historic\_reflexive\_borrar\_un\_docente\_borra\_sus\_historiales}. Para escenarios de auditoría donde el historial deba conservarse, la alternativa es \texttt{PROTECT} (que impide el borrado mientras existan registros relacionados; su incorporación en \texttt{plans.py} y la verificación del comportamiento \texttt{SQL} en claves foráneas simples quedan como trabajo futuro). Los nombres \texttt{related\_name} se generaron como \texttt{<idiom><indice>} (por ejemplo, \texttt{classification0} o \texttt{master\_detail2}) y, en \textit{historic-reflexive}, con sufijo por rol.
 
 \begin{table}[htbp]
     \centering
-    \small
+    \footnotesize
+    \caption{Reglas generadas para los 6 patrones de \textit{Idioms} (respaldadas por pruebas unitarias y contra \texttt{PostgreSQL} 16.2).}
+    \label{tab:reglas-6-idioms}
+    \begin{tabular}{p{2.1cm}p{2.3cm}p{3.6cm}p{1.6cm}p{1.7cm}p{3.2cm}}
+        \hline
+        \textbf{Idiom} & \textbf{Origen a destino} & \textbf{Construcción Django} & \textbf{\texttt{on\_delete}} & \textbf{Nulabilidad} & \textbf{Justificación y límite} \\
+        \hline
+        \textit{Classification} & Clasificado a clasificador & \texttt{ForeignKey} en el origen (uno por rol); hacia clave compuesta: columnas anulables, \texttt{ForeignObject} y \texttt{CompositeForeignKeyConstraint} & \texttt{SET\_NULL} & \texttt{null=True}, \texttt{blank=True} & Relación no identificante; nulabilidad fija por no capturarse cardinalidad mínima (límite de OE4). Alternativa con cardinalidad mínima 1: \texttt{null=False} y \texttt{PROTECT}. \\
+        \hline
+        \textit{Master-detail} & Maestro a detalle & Clave del detalle incluye clave del maestro (\texttt{CompositePrimaryKey} o columnas, \texttt{ForeignObject} y \texttt{CompositeForeignKeyConstraint} si el maestro tiene clave compuesta) & \texttt{CASCADE} & No anulable & Dependencia de existencia del detalle respecto del maestro. \\
+        \hline
+        \textit{Composition} & Componente a compuesto & Igual que \textit{master-detail}; con dos relaciones sobre la misma entidad forma clave con ambas claves y roles (caso \texttt{User\_Rol}) & \texttt{CASCADE} & No anulable & El generador no la distingue estructuralmente de \textit{master-detail} (solo en \texttt{related\_name}); la distinción es semántica del modelo. \\
+        \hline
+        \textit{Is-a} & Supertipo a subtipo & \texttt{OneToOneField  (primary\_key=True)} en el subtipo; comparte clave del supertipo e ignora su propio identificador & \texttt{CASCADE} & No anulable & El subtipo depende del supertipo; sin herencia de clases ni reglas de disyunción, totalidad o solapamiento. Límites: clave simple en supertipo, un supertipo y sin otra relación identificante. \\
+        \hline
+        \textit{Reflexive} & Entidad a sí misma & \texttt{ForeignKey("self")} en la entidad; nombre según rol o entidad y clave & \texttt{SET\_NULL} & \texttt{null=True}, \texttt{blank=True} & Jerarquía con raíz sin padre; al borrar el padre, los hijos quedan sin padre. Máximo 1 rol; sin soporte en clave compuesta. \\
+        \hline
+        \textit{Historic-reflexive} & Reflexiva a historia & Dos \texttt{ForeignKey} (una por rol, sufijos \texttt{\_0} y \texttt{\_1}) dentro de la clave compuesta de la historia más identificador secuencial & \texttt{CASCADE} & No anulable & Registra pares entre dos instancias de la entidad; pierde historial al borrar una parte. Exige 2 roles; sin soporte en clave compuesta. \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \footnotesize
     \begin{tabular}{|p{3.5cm}|p{5.2cm}|p{5.2cm}|}
         \hline
         \textbf{Dimensión de Análisis} & \textbf{Primer Prototipo (Enfoque Neuronal Puro)} & \textbf{Segundo Prototipo (Arquitectura Híbrida)} \\
         \hline
-        \textbf{Unidad de Inferencia} & Traducción del JSON completo del diagrama. & Una entidad por llamada (simplificación de contratos). \\
+        \textbf{Unidad de Inferencia} & Traducción del \texttt{JSON} completo del diagrama. & Una entidad por llamada (simplificación de contratos). \\
         \hline
-        \textbf{Manejo de Relaciones} & Delegado completamente a CodeT5 (alta inestabilidad y alucinaciones). & Capa determinística en Python basada en reglas formales y patrones de \textit{Idioms}. \\
+        \textbf{Manejo de Relaciones} & Delegado completamente a \textit{CodeT5} (alta inestabilidad y alucinaciones). & Capa determinística en \texttt{Python} basada en reglas y patrones de \textit{Idioms}. \\
         \hline
-        \textbf{Claves Primarias y Compuestas} & Generación estocástica propensa a errores sintácticos. & Algoritmo topológico determinístico y soporte mediante \textit{Mixins}. \\
+        \textbf{Claves Primarias y Compuestas} & No evaluadas de forma aislada; formaban parte de la generación integral sin contrato estructural. & Ordenamiento topológico determinístico y soporte mediante \textit{Mixins}. \\
         \hline
-        \textbf{Exactitud (\textit{Exact Match})} & Baja en escenarios con múltiples relaciones y estructuras OOD. & $100\%$ en validación y pruebas OOD para atributos de entidades. \\
+        \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos fuera de dominio (métrica no equiparable directamente). & 100 \% por atributo sobre los 8 tipos canónicos, incluidos nombres de entidades y atributos no vistos en el entrenamiento (200 atributos; IC 95 \% [98,1--100]); 31,4 \% con expresiones de tipo ajenas a esos 8 (Anexo~\ref{anx:experimento-c410}). No mide el archivo completo. \\
         \hline
     \end{tabular}
-    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final.}
+    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Cada prototipo se evaluó con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
     \label{tab:comparativa-prototipos}
 \end{table}
 
@@ -190,7 +144,38 @@ FOREIGN KEY (a, b) REFERENCES tabla_padre (a, b) DEFERRABLE INITIALLY DEFERRED
 \end{verbatim}
 
 \subsubsection{Generación de Secuencias para PK Compuestas (\texttt{SequentialIdMixin})}
-Dado que un campo \texttt{AutoField} no puede formar parte de una \texttt{CompositePrimaryKey} en Django, se desarrolló el mixin \texttt{SequentialIdMixin} (Anexo~\ref{anx:idiom-sequences}). Este componente intercepta el método \texttt{save()} del modelo, aplica un bloqueo de tabla concurrente (\texttt{LOCK TABLE ... IN EXCLUSIVE MODE}) y asigna de manera segura el identificador consecutivo dentro de la transacción, garantizando el cumplimiento del principio ACID bajo concurrencia.
+\label{subsec:sequential-id-mixin}
+
+Dado que un campo \texttt{AutoField} no puede formar parte de una \texttt{CompositePrimaryKey} en \texttt{Django}, se desarrolló el \textit{mixin} \texttt{SequentialIdMixin} (Anexo~\ref{anx:idiom-sequences}). El \textit{mixin} asigna identificadores consecutivos sin colisiones bajo inserciones concurrentes realizadas mediante el \texttt{ORM} en \texttt{PostgreSQL}. Para ello abre una transacción (\texttt{transaction.atomic}), aplica \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} sobre la tabla y calcula el valor máximo de la columna indicada más uno (\texttt{MAX(columna) + 1}). Si el campo ya posee un valor asignado, el método \texttt{save()} delega directamente la operación sin modificarlo. Las propiedades transaccionales (\texttt{ACID}) las proporciona el sistema gestor de base de datos; el \textit{mixin} únicamente coordina la transacción y el bloqueo explícito para evitar que dos escrituras concurrentes calculen el mismo identificador.
+
+El mecanismo presenta cuatro límites operativos verificados en las pruebas:
+\begin{enumerate}
+    \item \textbf{Serialización de escrituras y costo bajo concurrencia:} \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} serializa las escrituras sobre la tabla completa, por lo que el tiempo total crece con el número de hilos concurrentes (Tabla~\ref{tab:costo-sequential-id}).
+    \item \textbf{Contador global a la tabla:} El cálculo de \texttt{MAX(columna) + 1} se ejecuta sobre toda la tabla y no por entidad padre; al alternar dos padres (\texttt{padre0}, \texttt{padre1}, \texttt{padre0}) se obtuvieron identificadores \texttt{[1, 2, 3]}, de modo que los identificadores asociados a un mismo padre pueden no ser consecutivos entre sí.
+    \item \textbf{Exclusión de vías externas a \texttt{save()}:} Operaciones como \texttt{bulk\_create()}, sentencias \texttt{SQL} directas o cargas externas no pasan por \texttt{save()}; en prueba con \texttt{bulk\_create()} sin identificador asignado, la inserción produjo \texttt{IntegrityError} por restricción de clave primaria compuesta no nula.
+    \item \textbf{Dependencia de \texttt{PostgreSQL}:} La sentencia \texttt{LOCK TABLE ... IN EXCLUSIVE MODE} corresponde a la sintaxis y semántica de bloqueo de \texttt{PostgreSQL}.
+\end{enumerate}
+
+Como alternativa cuando la numeración consecutiva por tabla no constituye un requisito, el generador contempla la estrategia \textit{surrogate} (campo \texttt{AutoField} y restricción de unicidad), que prescinde del bloqueo explícito de tabla.
+
+En la Tabla~\ref{tab:costo-sequential-id} se registran los tiempos y rendimientos medidos mediante \texttt{python bench\_sequential\_id.py --inserts 200 --repeticiones 3} en un equipo con procesador \texttt{Intel Core i5-6400} (4 núcleos y 4 hilos, \texttt{2,70\,GHz}), \texttt{8,0\,GB} de memoria \texttt{RAM} (\texttt{2133\,MHz}), unidad \texttt{HDD} y \texttt{PostgreSQL 16.2}. Con 1 hilo (200 inserciones), el \textit{mixin} registró \texttt{0,66\,s} (\texttt{302\,ins/s}) frente a \texttt{0,37\,s} (\texttt{534\,ins/s}) de la variante \textit{surrogate} (razón de tiempo de \texttt{1,76}); con 4 hilos (800 inserciones) registró \texttt{1,81\,s} (\texttt{441\,ins/s}) frente a \texttt{0,31\,s} (\texttt{2585\,ins/s}, razón \texttt{5,86}); y con 8 hilos (1600 inserciones) registró \texttt{3,35\,s} (\texttt{478\,ins/s}) frente a \texttt{0,59\,s} (\texttt{2703\,ins/s}, razón \texttt{5,65}). En la verificación de concurrencia con 8 hilos y 25 inserciones por hilo (200 registros), los identificadores resultaron únicos y consecutivos del \texttt{1} al \texttt{200}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Comparación de tiempo y rendimiento entre \texttt{SequentialIdMixin} y estrategia \textit{surrogate}.}
+\label{tab:costo-sequential-id}
+\begin{tabular}{ccccccc}
+\hline
+\textbf{Hilos} & \textbf{Inserciones} & \textbf{Mixin (s)} & \textbf{Mixin (ins/s)} & \textbf{Surrogate (s)} & \textbf{Surrogate (ins/s)} & \textbf{Razón mixin/surrogate} \\
+\hline
+1 & 200  & 0,66 & 302 & 0,37 & 534  & 1,76 \\
+4 & 800  & 1,81 & 441 & 0,31 & 2585 & 5,86 \\
+8 & 1600 & 3,35 & 478 & 0,59 & 2703 & 5,65 \\
+\hline
+\end{tabular}
+\end{table}
+\noindent\footnotesize{Mediana de 3 repeticiones; una conexión por hilo; hilos 1, 4 y 8.}
 
 \subsection{Verificación y pruebas del prototipo}
 \label{subsec:p2-verificacion}
@@ -200,5 +185,5 @@ El funcionamiento integral del segundo prototipo se verificó mediante tres esce
 \begin{itemize}
     \item \textbf{Verificación en PostgreSQL (8 Tablas):} Se procesó un modelo complejo (\texttt{semantic2.json}) que abarcaba la totalidad de los 6 \textit{Idioms}. Tras ejecutar la migración, la inspección del ERD en pgAdmin confirmó la correcta generación de las claves primarias compuestas y las restricciones relacionales.
     \item \textbf{Prueba de Concurrencia (App \texttt{seqtest}):} Se ejecutó un test de estrés con 8 hilos concurrentes realizando 10 inserciones cada uno (80 registros en total). Se comprobó la generación estricta de IDs contiguos e incrementales sin colisiones ni interbloqueos.
-    \item \textbf{Suites de Pruebas Unitarias:} 63 pruebas unitarias de la capa determinística superadas al $100\%$.
+    \item \textbf{Suites de Pruebas Unitarias:} 128 pruebas unitarias de la capa determinística superadas al $100\%$.
 \end{itemize}

@@ -11,3 +11,5 @@
 *.blg
 *.pdf
 .vscode/
+*.bcf
+*.run.xml
