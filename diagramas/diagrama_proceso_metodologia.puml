@@ -1,0 +1,44 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam partition {
+  BackgroundColor #F1F5F9
+  BorderColor #94A3B8
+  FontColor #1E293B
+  FontStyle bold
+}
+
+start
+:Inicio del ciclo de prototipo\n(iteración evolutiva);
+
+partition "Ciclo iterativo por prototipo" {
+  :1. Planificación de requisitos\nIdentificación de requisitos del ciclo;
+  :2. Diseño (quick design)\nDefinición de interfaces y aspectos críticos;
+  :3. Construcción del prototipo\nImplementación de funcionalidad principal;
+  :4. Evaluación y ajuste (testing)\nPruebas de coherencia y exactitud\nRegistro de errores y límites;
+}
+
+if (¿Criterios del ciclo cumplidos\ny límites acotados?) then (no)
+  #EEF2FF:Retroalimentación del ciclo\nAjuste de alcance y prioridades;
+  -> Siguiente iteración;
+else (sí)
+  if (¿Quedan prototipos planificados?) then (sí)
+    -> Avanzar al siguiente prototipo;
+  else (no)
+    :Consolidación de resultados\npara el Capítulo de Desarrollo;
+    stop
+  endif
+endif
+
+@enduml
