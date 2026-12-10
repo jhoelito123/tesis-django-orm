@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 10
+top to bottom direction
+
+skinparam rectangle {
+  RoundCorner 6
+  BorderThickness 1.2
+  Padding 8
+}
+
+skinparam rectangle<<causa>> {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  FontColor #0F172A
+}
+
+skinparam rectangle<<problema>> {
+  BackgroundColor #E2E8F0
+  BorderColor #0F172A
+  FontColor #0F172A
+  FontStyle bold
+}
+
+skinparam rectangle<<efecto>> {
+  BackgroundColor #F1F5F9
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+skinparam arrow {
+  Color #1E3A5F
+  Thickness 1.2
+}
+
+rectangle "<b>Causa 1</b>\nClaves primarias y foráneas\ncompuestas (restricciones y\nclaves propagadas)" as c1 <<causa>>
+rectangle "<b>Causa 2</b>\nOrden de dependencia sin\nexplicitación en propagación\nde claves de Idioms" as c2 <<causa>>
+rectangle "<b>Causa 3</b>\nNumeración secuencial en\nentidades dependientes fuera\nde campos estándar" as c3 <<causa>>
+rectangle "<b>Causa 4</b>\nIntegridad referencial según\nel patrón (on_delete y\nnulabilidad)" as c4 <<causa>>
+
+rectangle "<b>Problema central</b>\nAusencia de generación automática desde el diagramador ER hacia Django ORM\ny transcripción manual de models.py" as prob <<problema>>
+
+rectangle "<b>Efecto 1</b>\nDuplicación de trabajo entre\nel diagrama conceptual y\nmodels.py" as e1 <<efecto>>
+rectangle "<b>Efecto 2</b>\nIncremento del tiempo de\ndesarrollo por transcripción\nmanual" as e2 <<efecto>>
+rectangle "<b>Efecto 3</b>\nExposición a errores de\nmapeo (restricciones,\non_delete o desfase)" as e3 <<efecto>>
+
+c1 --> prob
+c2 --> prob
+c3 --> prob
+c4 --> prob
+
+prob --> e1
+prob --> e2
+prob --> e3
+
+@enduml
