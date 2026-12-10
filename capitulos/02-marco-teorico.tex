@@ -91,10 +91,8 @@ La utilización de este Idiom permite representar explícitamente la relación s
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.25\textwidth]{diagramas/erd_clasificacion/erd_clasificacion.pdf}
-    
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
-    
     \caption{Representación en lenguaje ERD del patrón de clasificación.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-clasificacion}
 \end{figure}
 
@@ -109,8 +107,8 @@ Asimismo, la composición puede utilizarse para representar diferentes configura
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.25\textwidth]{diagramas/erd_composicion/erd_composicion.pdf}
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \caption{Representación en lenguaje ERD del patrón de composición.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-composicion}
 \end{figure}
 
@@ -128,8 +126,8 @@ En este sentido, el Idiom de Maestro-Detalle constituye un patrón útil para re
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.25\textwidth]{diagramas/erd_maestro_detalle/erd_maestro_detalle.pdf}
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \caption{Representación en lenguaje ERD del patrón maestro-detalle.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-maestro-detalle}
 \end{figure}
 
@@ -145,8 +143,8 @@ Este patrón permite representar estructuras que requieren relaciones entre elem
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.45\textwidth]{diagramas/erd_reflexivo/erd_reflexivo.pdf}
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \caption{Representación en lenguaje ERD del patrón reflexivo.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-reflexivo}
 \end{figure}
 
@@ -164,8 +162,8 @@ En consecuencia, el Idiom Reflexivo con historia permite combinar la capacidad d
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.45\textwidth]{diagramas/erd_reflexivo_historia/erd_reflexivo_historia.pdf}
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \caption{Representación en lenguaje ERD del patrón reflexivo con historia.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-reflexivo-historia}
 \end{figure}
 
@@ -181,8 +179,8 @@ Este patrón permite expresar diferencias conceptuales entre tipos de entidades 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.33\textwidth]{diagramas/erd_is_a/erd_is_a.pdf}
-    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \caption{Representación en lenguaje ERD del patrón Is-A.}
+    {\footnotesize Fuente: Adaptado de Flores \parencite{flores2006idioms}, Elaboración propia.}
     \label{fig:erd-is-a}
 \end{figure}
 
@@ -373,7 +371,7 @@ Este glosario incluye los conceptos técnicos fundamentales del Área de Bases d
 \label{subsec:def-persistencia-orm}
 
 \begin{itemize}
-    \item \textbf{ORM (Mapeo Objeto-Relacional):} Técnica de programación que proporciona una capa de abstracción entre un SGBD Relacional y un lenguaje de programación Orientado a Objetos (Python), permitiendo interactuar con la BD usando objetos, clases y métodos.
+    \item \textbf{ORM (Mapeo Objeto-Relacional):} Técnica de programación que proporciona una capa de abstracción entre un SGBD Relacional y un lenguaje de programación Orientado a Objetos (Python), permitiendo interactuar con la BD usando objetos, clases y métodos \parencite{django2026models}.
     \item \textbf{Capa de Persistencia:} El segmento de código y la infraestructura (la BD) dedicados exclusivamente a la gestión de datos, incluyendo su almacenamiento, recuperación y mantenimiento a largo plazo.
     \item \textbf{Restricción de Integridad:} Regla aplicada a los datos o las relaciones de la BD para garantizar que la información sea válida y coherente (ej., \texttt{unique=True}, \texttt{on\_delete=CASCADE}).
     \item \textbf{FastAPI:} \textit{Framework} web moderno y de alto rendimiento basado en Python, utilizado para construir el servicio \textit{backend} desacoplado que expone el motor de traducción y procesa las peticiones del cliente.
