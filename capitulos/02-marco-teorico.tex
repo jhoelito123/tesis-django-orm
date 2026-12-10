@@ -365,6 +365,9 @@ Este glosario incluye los conceptos técnicos fundamentales del Área de Bases d
     \item \textbf{CodeT5:} Modelo de lenguaje preentrenado basado en la arquitectura \textit{Transformer} (codificador-decodificador), especializado en la comprensión y generación de código fuente con consciencia de identificadores \cite{wang2021codet5}.
     \item \textbf{Ajuste Fino (\textit{Fine-tuning}):} Proceso de reentrenamiento supervisado de un modelo de lenguaje preentrenado utilizando un conjunto de datos específico del dominio, permitiendo especializar su capacidad de traducción hacia la estructura de Django ORM.
     \item \textbf{Arquitectura Híbrida:} Patrón de diseño de software que combina modelos estocásticos (como las redes neuronales para la generación de entidades) con motores determinísticos basados en reglas formales (para el procesamiento exacto de relaciones).
+    \item \textbf{Fuera de distribución (\textit{Out-of-Distribution}, OOD):} conjunto de ejemplos cuyas características difieren de las del conjunto de entrenamiento. En este trabajo, los ejemplos OOD contienen nombres de entidades y atributos que no aparecen en el entrenamiento, aunque usan los mismos ocho tipos de datos canónicos. Se emplea para comprobar si el modelo generaliza en lugar de memorizar nombres.
+    \item \textbf{Ajuste fino (\textit{fine-tuning}):} continuación del entrenamiento de un modelo preentrenado con datos propios de la tarea.
+    \item \textbf{\textit{Zero-shot}:} uso de un modelo preentrenado para una tarea sin ajuste específico previo.
 \end{itemize}
 
 \subsection{Conceptos de Persistencia, ORM y Plataforma}
