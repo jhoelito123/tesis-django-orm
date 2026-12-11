@@ -1,0 +1,203 @@
+\chapter{Manual Técnico}
+\label{apendice:manual-tecnico}
+
+Este apéndice describe cómo está construido el módulo generador de Django ORM, para quien deba mantenerlo o extenderlo. La instalación y la puesta en marcha se detallan en el Apéndice~\ref{apendice:manual-despliegue} y no se repiten aquí. Las versiones de referencia son \texttt{Python} 3.12.10, Django 6.1.3 (mínimo 5.2, por \texttt{CompositePrimaryKey}) y \texttt{PostgreSQL} 16.
+
+\section{Arquitectura y flujo de datos}
+\label{tec:arquitectura}
+
+El flujo completo va del diagrama al código generado (véase la Sección~\ref{subsec:arquitectura-c4} para el modelo C4):
+
+\begin{enumerate}
+    \item El diagramador entrega el diseño en el lenguaje \textit{Idioms} (DSL).
+    \item El cliente TypeScript (\texttt{djangoCodegen.ts}, Anexo~\ref{anx:cliente-ts}) analiza el DSL con ANTLR4 y construye el modelo semántico con \texttt{CodeT5InputBuilder}.
+    \item El cliente envía el modelo semántico al servicio mediante \texttt{POST /generate}.
+    \item El servicio (\texttt{service/core.py}) valida el contrato, calcula claves y relaciones con la capa determinista y obtiene los campos de los atributos, con \texttt{CodeT5} o con la tabla de tipos.
+    \item El servicio devuelve los archivos \texttt{models.py}, \texttt{idiom\_constraints.py} e \texttt{idiom\_sequences.py}.
+\end{enumerate}
+
+\section{Estructura del repositorio}
+\label{tec:estructura}
+
+\subsection{Repositorio del servicio (\texttt{prototype2})}
+
+\begin{verbatim}
+prototype2/
+  service/                  servicio FastAPI
+    app.py                  aplicacion, CORS, /health y /generate
+    core.py                 logica: carga del modelo, limites, generacion
+  deterministic_layer/
+    deterministic/          capa determinista
+      contract.py           validacion del contrato semantico
+      keys.py               claves primarias y su propagacion
+      plans.py              traduccion de relaciones (6 Idioms)
+      fields_check.py       verificacion de los campos de atributos
+      typemap.py            tabla de tipos canonicos
+      prompts.py            entrada para CodeT5
+      pipeline.py           ensamblado del models.py
+      templates/            idiom_constraints.py, idiom_sequences.py
+    fixtures/               modelos semanticos de ejemplo
+    tests/                  pruebas unitarias
+    tests_db/               pruebas de integracion con PostgreSQL
+  generators/
+    dataset_generator.py    generador del dataset sintetico
+  trains/                   cuaderno de entrenamiento (Colab)
+  dataset/                  particiones train / val / test_ood
+  codet5-django-v6/         modelo ajustado (v6)
+  exp_c4_10/                experimento tabla vs. CodeT5
+  tests_service/            pruebas del servicio
+  input/                    semantic.json, semantic2.json
+  output/                   archivos generados
+\end{verbatim}
+% VERIFICAR: la funcion exacta de prompts.py y de pipeline.py, y el contenido de dataset/ y trains/.
+
+\subsection{Repositorio del diagramador (\texttt{generate-django-orm})}
+
+Contiene el editor, la gramática de \textit{Idioms}, el \textit{listener} \texttt{CodeT5InputBuilder} y el cliente \texttt{djangoCodegen.ts}. Se ejecuta con \texttt{npm} desde la raíz del repositorio (sección~\ref{tec:pruebas}). % VERIFICAR: ruta de djangoCodegen.ts dentro del repositorio.
+
+\section{Servicio HTTP}
+\label{tec:servicio}
+
+Arranque, desde la raíz de \texttt{prototype2} y con el entorno virtual activo:
+
+\begin{verbatim}
+uvicorn service.app:app --host 127.0.0.1 --port 3002
+\end{verbatim}
+
+El modelo se carga en segundo plano al iniciar; mientras tanto el servicio responde, pero no puede inferir.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Rutas del servicio.}
+\label{tab:tec-rutas}
+\begin{tabular}{p{1.6cm}p{2.6cm}p{8.2cm}}
+\hline
+\textbf{Método} & \textbf{Ruta} & \textbf{Función} \\
+\hline
+GET & \texttt{/health} & Informa el estado del servicio y de la carga del modelo. \\
+POST & \texttt{/generate} & Recibe el modelo semántico (JSON) y devuelve los archivos generados. \\
+\hline
+\end{tabular}
+\end{table}
+
+Parámetros que el cliente envía a \texttt{/generate}: el modelo semántico (\texttt{semantic}), el nombre de la aplicación (\texttt{app}), la estrategia de clave (\texttt{pkStrategy}), \texttt{uniqueSequence} y el origen de los atributos (\texttt{attributes}). % VERIFICAR: nombres exactos de los campos del cuerpo HTTP y forma de la respuesta (service/core.py y djangoGeneratorClient.ts).
+
+Si el cuerpo supera el límite configurado, el servicio responde con el estado 413 y el cuerpo \texttt{\{"error": "body\_too\_large", "details": [...]\}}. % VERIFICAR: cuerpos de los demas errores (422, 503) en core.py.
+
+\section{Contrato semántico}
+\label{tec:contrato}
+
+El servicio recibe un JSON con las entidades y las relaciones. Ejemplo mínimo:
+
+\begin{verbatim}
+{
+  "language": "Django",
+  "entities": [
+    { "name": "User",
+      "attributes": [ { "name": "name", "type": "string" } ] },
+    { "name": "Country",
+      "attributes": [ { "name": "name", "type": "string" } ] }
+  ],
+  "relations": [
+    { "type": "classification",
+      "from": "User", "to": "Country", "role": "nationality" }
+  ]
+}
+\end{verbatim}
+
+Los tipos de atributo admitidos son ocho: \texttt{string}, \texttt{int}, \texttt{float}, \texttt{boolean}, \texttt{date}, \texttt{time}, \texttt{decimal} y \texttt{binary}. \texttt{contract.py} valida el contrato antes de generar: palabras reservadas, consistencia de roles, entidades y atributos duplicados, relaciones a entidades inexistentes y dependencias circulares. En \textit{reflexive} se admite como máximo un rol; en \textit{historic-reflexive}, exactamente dos. Ambos rechazan claves primarias compuestas. Los nombres con caracteres no ASCII producen un aviso, no un error. Ejemplos completos: \texttt{deterministic\_layer/fixtures/} e \texttt{input/}.
+
+\section{Configuración}
+\label{tec:configuracion}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Parámetros de configuración.}
+\label{tab:tec-config}
+\begin{tabular}{p{4.4cm}p{3.4cm}p{4.6cm}}
+\hline
+\textbf{Parámetro} & \textbf{Dónde} & \textbf{Efecto} \\
+\hline
+\texttt{CORS\_ORIGIN} & Servicio (variable de entorno) & Origen permitido por CORS; por omisión \texttt{*} \\
+\texttt{VITE\_GENERATOR\_URL} & Cliente (\texttt{.env}) & URL del servicio; por omisión \texttt{http://127.0.0.1:3002} \\
+\texttt{VITE\_GENERATOR\_TIMEOUT\_MS} & Cliente (\texttt{.env}) & Tiempo máximo de espera; por omisión 60\,000 ms \\
+\texttt{pkStrategy} / \texttt{--pk-strategy} & Opción de generación & \texttt{sequence} (predeterminada) o \texttt{surrogate} \\
+\texttt{uniqueSequence} / \texttt{--unique-sequence} & Opción de generación & Añade \texttt{unique=True} al contador (solo con \texttt{sequence}) \\
+\texttt{attributes} & Opción de generación & \texttt{codet5} o \texttt{table} \\
+\texttt{fallbackToTable} & Opción del cliente & Usa la tabla de tipos si el modelo no está disponible \\
+\hline
+\end{tabular}
+\end{table}
+% VERIFICAR: variables de entorno de core.ModelHolder.from_env() y core.Limits.from_env() (ruta del modelo y limite de tamano).
+
+El modelo se busca en el directorio \texttt{codet5-django-v6/} (Apéndice~\ref{apendice:manual-despliegue}).
+
+\section{Cómo extender}
+\label{tec:extender}
+
+Los pasos siguientes se derivan de la estructura descrita y deben comprobarse sobre el código antes de aplicarse. % VERIFICAR cada paso.
+
+\paragraph{Añadir un tipo de atributo.}
+\begin{enumerate}
+    \item Incorporar el tipo y su campo de Django en \texttt{typemap.py} y en la lista de tipos válidos de \texttt{contract.py}.
+    \item Con \texttt{attributes=table} no se requiere más. Con \texttt{CodeT5}, regenerar el \textit{dataset} con \texttt{generators/ dataset\_generator.py} y reentrenar el modelo.
+    \item Añadir casos a \texttt{test\_contract.py} y \texttt{test\_fields\_check.py}.
+\end{enumerate}
+
+\paragraph{Añadir un \textit{Idiom}.}
+\begin{enumerate}
+    \item Extender la gramática y el \textit{listener} del diagramador para que el nuevo patrón aparezca en el modelo semántico.
+    \item Definir sus reglas de validación en \texttt{contract.py} y de claves en \texttt{keys.py}.
+    \item Definir su traducción a Django en \texttt{plans.py} (construcción, \texttt{on\_delete} y nulabilidad, como en la Tabla~\ref{tab:reglas-6-idioms}).
+    \item Añadir pruebas unitarias y, si genera restricciones en la base de datos, de integración (\texttt{tests\_db/}).
+\end{enumerate}
+
+\paragraph{Añadir otro \textit{framework} destino.} El modelo semántico (\texttt{semantic.json}) es independiente del destino. Un nuevo adaptador debe consumirlo y reemplazar la traducción de \texttt{plans.py} y la tabla de tipos de \texttt{typemap.py}; el análisis del DSL y la validación del contrato se reutilizan.
+
+\section{Pruebas}
+\label{tec:pruebas}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Pruebas del proyecto y cómo ejecutarlas.}
+\label{tab:tec-pruebas}
+\begin{tabular}{p{3.4cm}p{3.2cm}p{5.8cm}}
+\hline
+\textbf{Conjunto} & \textbf{Cantidad} & \textbf{Comando} \\
+\hline
+Capa determinista (unitarias) & 128 & \texttt{pytest -q} (desde \texttt{prototype2}) \\
+Integración con \texttt{PostgreSQL} & 28 & \texttt{pytest deterministic\_layer/tests\_db} \% VERIFICAR \\
+Servicio & 30 & \texttt{pytest tests\_service} \% VERIFICAR \\
+Experimento tabla vs. \texttt{CodeT5} & 7 & \texttt{pytest exp\_c4\_10} \% VERIFICAR \\
+Cliente (\texttt{Vitest}) & 20 & \texttt{npm test} (desde la raíz de \texttt{generate-django-orm}) \\
+\hline
+\end{tabular}
+\end{table}
+
+Las pruebas de integración requieren una base de datos PostgreSQL accesible; sus instrucciones están en \texttt{deterministic\_layer/tests\_db/README.md}. La cobertura de líneas y ramas de la capa determinista fue del 99\,\% (Anexo~\ref{sec:pruebas-verificacion}).
+
+\section{Limitaciones y solución de problemas}
+\label{tec:problemas}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Problemas frecuentes y acción recomendada.}
+\label{tab:tec-problemas}
+\begin{tabular}{p{4.0cm}p{4.2cm}p{4.2cm}}
+\hline
+\textbf{Síntoma} & \textbf{Causa} & \textbf{Acción} \\
+\hline
+\texttt{FieldDoesNotExist} al ejecutar \texttt{migrate} & Orden de operaciones de la migración inicial con una clave primaria compuesta que incluye una clave foránea referenciada por otro modelo & Ajustar la migración como se describe en la sección~\ref{subsec:hallazgo-migraciones-orm} \\
+\texttt{IntegrityError} al insertar con \texttt{bulk\_create} & \texttt{SequentialIdMixin} actúa solo en \texttt{save()} & Asignar el identificador o insertar con \texttt{save()}; usar \texttt{surrogate} si no se requiere consecutividad \\
+Escrituras lentas con varios hilos & El \textit{mixin} bloquea la tabla (\texttt{LOCK TABLE ... IN EXCLUSIVE MODE}) & Usar \texttt{pkStrategy=surrogate} (Tabla~\ref{tab:costo-sequential-id}) \\
+Respuesta 413 de \texttt{/generate} & Cuerpo mayor que el límite del servicio & Reducir el diagrama o ajustar el límite del servicio \% VERIFICAR \\
+Tiempo de espera agotado en el cliente & Inferencia de \texttt{CodeT5} en CPU (aprox.\ 1,9\,s por entidad) & Aumentar \texttt{VITE\_GENERATOR\_TIMEOUT\_MS} o usar \texttt{attributes=table} \\
+El servicio no infiere al arrancar & El modelo se carga en segundo plano (aprox.\ 850\,MB) & Consultar \texttt{GET /health} hasta que indique que está listo; comprobar que existe \texttt{codet5-django-v6/} \\
+\hline
+\end{tabular}
+\end{table}
+El esquema actual no captura la nulabilidad por atributo ni las longitudes de los campos, los \texttt{related\_name} se generan automáticamente, y el mecanismo de secuencias depende de \texttt{PostgreSQL} (sección~\ref{subsec:caso-estudio-codigo}).
