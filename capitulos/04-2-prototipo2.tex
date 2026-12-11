@@ -4,6 +4,46 @@
 
 A partir de los hallazgos y limitaciones identificadas en el primer prototipo —donde la inferencia puramente neuronal de CodeT5 mostró inestabilidad y dificultades de generalización al traducir relaciones del \textit{idiom} ``clasificación'' (especialmente en escenarios con múltiples relaciones y asignación de claves foráneas)—, se diseñó e implementó un segundo prototipo basado en una \textbf{arquitectura híbrida}, delegando el cálculo determinístico de claves (incluidas claves primarias y compuestas) y relaciones a reglas explícitas.
 
+\subsection{Planificación del segundo prototipo}
+\label{subsec:p2-planificacion}
+
+En el primer paso de la metodología (sección~\ref{subsec:prototipos-proceso}) se planificó el segundo prototipo a partir de los resultados del primero (sección~\ref{subsec:p1-limitaciones}).
+
+\paragraph{Objetivo.} Rediseñar la generación como una arquitectura híbrida, en la que \texttt{CodeT5} traduce únicamente los atributos de una entidad y una capa determinista resuelve claves, relaciones y \textit{Idioms} (objetivos específicos 2, 3 y 4).
+
+\paragraph{Requisitos iniciales.}
+\begin{itemize}
+    \item Reducir el alcance de \texttt{CodeT5} a los atributos de una entidad por llamada.
+    \item Resolver con reglas explícitas las claves primarias, las claves compuestas y las relaciones de los seis \textit{Idioms}.
+    \item Validar el contrato semántico antes de generar el código.
+    \item Resolver dos restricciones de Django: las claves foráneas hacia modelos con clave primaria compuesta y los identificadores consecutivos en claves compuestas (sección~\ref{subsec:p2-limitaciones-django}).
+    \item Ofrecer una estrategia de clave alternativa a la numeración consecutiva.
+    \item Verificar el resultado con pruebas unitarias y de integración sobre PostgreSQL.
+\end{itemize}
+
+\paragraph{Alcance.} Los seis \textit{Idioms}, Django 6.1.3 y PostgreSQL 16.2.
+
+\paragraph{Plan de ejecución.}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Plan de ejecución del segundo prototipo según los pasos de la metodología.}
+\label{tab:p2-plan}
+\begin{tabular}{p{2.4cm}p{7.0cm}p{3.2cm}}
+\hline
+\textbf{Paso} & \textbf{Actividad planificada} & \textbf{Resultado} \\
+\hline
+Diseño & Definir un contrato de una entidad por llamada; diseñar la capa determinista en cuatro componentes (\texttt{contract.py}, \texttt{keys.py}, \texttt{plans.py}, \texttt{generate.py}) & Secciones~\ref{subsec:p2-dataset-v6} y~\ref{subsec:p2-capa-deterministica} \\
+Construcción & Generar el \textit{dataset} v6 y ajustar \texttt{CodeT5}; implementar la capa determinista, \texttt{CompositeForeignKeyConstraint} y \texttt{SequentialIdMixin}; integrar el generador al diagramador mediante un servicio y un cliente & Secciones~\ref{subsec:p2-dataset-v6}, \ref{subsec:p2-capa-deterministica}, \ref{subsec:p2-limitaciones-django} y~\ref{sec:integracion-generador} \\
+Evaluación & Medir la coincidencia exacta de atributos (validación y fuera de distribución); comparar con la tabla de tipos; probar la capa determinista (unitarias e integración); probar concurrencia y costo de las secuencias; validar sobre casos de estudio & Secciones~\ref{subsec:entrenamiento-v6}, \ref{subsec:p2-verificacion} y~\ref{sec:caso-estudio-real} \\
+Ajuste & Incorporar la estrategia \textit{surrogate} y documentar los límites hallados & Sección~\ref{subsec:sequential-id-mixin} \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Recursos.} Entrenamiento del modelo en Google Colab con una GPU NVIDIA T4 (sección~\ref{subsec:entrenamiento-v6}); desarrollo, pruebas y mediciones en un equipo con Intel Core i5-6400, 8\,GB de RAM y PostgreSQL 16.2 (sección~\ref{subsec:sequential-id-mixin}).
+
 \subsection{Evolución del modelo de IA y Dataset v6}
 \label{subsec:p2-dataset-v6}
 

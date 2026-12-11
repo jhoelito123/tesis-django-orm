@@ -1,6 +1,43 @@
 \section{Generación de modelos Django mediante CodeT5}
 \label{sec:primer-prototipo}
 
+\subsection{Planificación del primer prototipo}
+\label{subsec:p1-planificacion}
+
+En el primer paso de la metodología (sección~\ref{subsec:prototipos-proceso}) se planificó el primer prototipo con el alcance siguiente.
+
+\paragraph{Objetivo.} Evaluar si \texttt{CodeT5}, ajustado con ejemplos propios, podía generar de extremo a extremo el archivo \texttt{models.py} de Django a partir de la representación semántica de un modelo expresado en \textit{Idioms} (objetivos específicos 1 y 2).
+
+\paragraph{Requisitos iniciales.}
+\begin{itemize}
+    \item Obtener una representación semántica independiente del lenguaje de destino a partir del árbol de análisis de ANTLR4.
+    \item Generar entidades, atributos y relaciones del \textit{idiom} de clasificación.
+    \item Medir la exactitud de las relaciones generadas por coincidencia exacta.
+\end{itemize}
+
+\paragraph{Alcance.} El prototipo se limitó al \textit{idiom} de clasificación, para trabajar con escenarios controlados (sección~\ref{subsec:p1-validacion}).
+
+\paragraph{Plan de ejecución.}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Plan de ejecución del primer prototipo según los pasos de la metodología.}
+\label{tab:p1-plan}
+\begin{tabular}{p{3.0cm}p{6.2cm}p{3.2cm}}
+\hline
+\textbf{Paso} & \textbf{Actividad planificada} & \textbf{Resultado} \\
+\hline
+Diseño & Definir la representación semántica (\texttt{entities} y \texttt{relations}) y el formato de los pares de entrenamiento & Sección~\ref{subsec:p1-representacion-semantica} \\
+Construcción & Implementar \texttt{CodeT5InputBuilder.ts}; generar el \textit{dataset} con \texttt{dataset\_generator.py}; ajustar \texttt{CodeT5} & Secciones~\ref{subsec:p1-preparacion-entrada} y~\ref{subsec:p1-evaluacion-ajuste} \\
+Evaluación & Evaluar en modo \textit{zero-shot} y tras cada ajuste (V4, V4.1, V4.2) con exactitud por coincidencia exacta & Sección~\ref{subsec:p1-resultados} \\
+Decisión & Con los resultados, definir si se mantenía el enfoque neuronal de extremo a extremo o se rediseñaba & Sección~\ref{subsec:p1-limitaciones} \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Recursos.} Las herramientas del prototipo se describen en la sección~\ref{subsec:p1-herramientas}.
+
 \subsection{Herramientas y tecnologías utilizadas}
 \label{subsec:p1-herramientas}
 
@@ -66,6 +103,7 @@ De manera general, el proceso de preparación siguió el siguiente flujo:
     \centering
     \includegraphics[width=0.22\textwidth]{diagramas/preparacion_datos_codet5/preparacion_datos_codet5.png}
     \caption{Flujo general del proceso de preparación de datos para CodeT5.}
+    {\footnotesize Fuente: Elaboración propia.}
     \label{fig:preparacion-datos-codet5}
 \end{figure}
 
@@ -87,6 +125,7 @@ Inicialmente se realizó una evaluación \textit{zero-shot} utilizando el modelo
     \centering
     \includegraphics[width=0.22\textwidth]{diagramas/flujo_zero_shot/flujo_zero_shot.png}
     \caption{Flujo inicial de experimentación mediante generación \textit{zero-shot}.}
+    {\footnotesize Fuente: Elaboración propia.}
     \label{fig:flujo-zero-shot}
 \end{figure}
 
@@ -97,6 +136,7 @@ Por este motivo, se realizó un proceso de \textit{fine-tuning} (Anexo~\ref{anx:
     \centering
     \includegraphics[width=0.25\textwidth]{diagramas/flujo_fine_tuning/flujo_fine_tuning.png}
     \caption{Flujo empleado para el ajuste fino (\textit{fine-tuning}) y evaluación experimental del modelo.}
+    {\footnotesize Fuente: Elaboración propia.}
     \label{fig:flujo-fine-tuning}
 \end{figure}
 
