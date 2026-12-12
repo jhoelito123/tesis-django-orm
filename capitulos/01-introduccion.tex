@@ -43,8 +43,8 @@ De esta pregunta general se derivaron las siguientes preguntas específicas, ali
 \begin{enumerate}
     \item ¿Qué reglas de la gramática de \textit{Idioms} y qué nodos del árbol de análisis sintáctico determinan la estructura del modelo semántico intermedio? (\textbf{OE1})
     \item ¿Qué arquitectura híbrida permite mapear los elementos del árbol de análisis sintáctico hacia \texttt{Django ORM} combinando reglas deterministas y un modelo \texttt{CodeT5}? (\textbf{OE2})
-    \item ¿Qué exactitud obtiene \texttt{CodeT5} frente a una tabla de tipos en la generación de campos de atributos y definiciones base de \texttt{models.py}? (\textbf{OE3})
-    \item ¿Qué reglas de claves compuestas, políticas \texttt{on\_delete} y nulabilidad corresponden a cada uno de los seis patrones de \textit{Idioms} para preservar sus restricciones? (\textbf{OE4})
+    \item ¿Qué exactitud alcanza el módulo al generar los campos y las definiciones base de \texttt{models.py}, y qué aporta \texttt{CodeT5} frente a una tabla de tipos? (\textbf{OE3})
+    \item ¿En qué medida el módulo maneja las cardinalidades de las relaciones y las propiedades de los campos (\texttt{null}, \texttt{unique}, \texttt{on\_delete}) en cada uno de los seis patrones de \textit{Idioms}? (\textbf{OE4})
     \item ¿En qué medida el código generado resulta sintácticamente válido y mantiene la integridad referencial al ejecutarse y migrarse sobre \texttt{PostgreSQL}? (\textbf{OE5})
 \end{enumerate}
 
@@ -62,17 +62,17 @@ De esta pregunta general se derivaron las siguientes preguntas específicas, ali
 \subsection{Objetivo General}
 \label{subsec:objetivo-general}
 
-Desarrollar un módulo generador de código Django ORM que traduzca diagramas entidad-relación expresados con la gramática de Idioms, mediante una arquitectura híbrida de reglas deterministas y un modelo CodeT5 ajustado, verificando que el código generado migre sin errores en PostgreSQL.
+Desarrollar e implementar un Módulo de Traducción para el ORM de Django, a través de un mediador basado en gramática de Idioms, a fin de automatizar la generación de la Capa de Persistencia en el ecosistema Python.
 
 \subsection{Objetivos Específicos}
 \label{subsec:objetivos-especificos}
 
 \begin{enumerate}
     \item Analizar la Gramática de Idioms y el Árbol de Análisis Sintáctico del sistema existente para comprender la estructura de datos que representa los modelos Entidad-Relación.
-    \item Diseñar el mecanismo de conversión híbrido que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis del ORM de Django, combinando reglas deterministas y generación basada en CodeT5.
-    \item Implementar el módulo generador de código para producir las definiciones en \texttt{models.py} de Django, incluyendo campos, restricciones como \texttt{on\_delete} y el soporte de claves y relaciones compuestas.
-    \item Implementar las reglas de validación y restricción para que el generador aplique las cardinalidades y patrones relacionales definidos en la gramática de \textit{Idioms} y genere las restricciones correspondientes en Django ORM (incluyendo claves y restricciones compuestas).
-    \item Realizar pruebas unitarias y de integración, incluyendo la migración del código generado en PostgreSQL, para validar su coherencia y funcionalidad.
+    \item Diseñar el Algoritmo de Conversión que mapee los elementos del Árbol de Análisis Sintáctico (entidades, atributos, relaciones) a la sintaxis específica del ORM de Django.
+    \item Implementar el Módulo de Generación de Código para crear las clases Python en el formato \texttt{models.py} de Django, incluyendo la correcta definición de campos y restricciones (\texttt{on\_delete}).
+    \item Implementar las Reglas de Validación y Restricción para que el módulo de traducción maneje correctamente las cardinalidades de las relaciones y las propiedades de los campos de Django.
+    \item Realizar Pruebas Unitarias y de Integración para validar la coherencia y funcionalidad del código generado por el módulo de traducción de Django.
 \end{enumerate}
 
 \section{Área de conocimiento}
