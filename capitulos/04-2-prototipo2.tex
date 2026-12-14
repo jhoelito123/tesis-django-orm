@@ -35,7 +35,7 @@ En el primer paso de la metodología (sección~\ref{subsec:prototipos-proceso}) 
 \textbf{Paso} & \textbf{Actividad planificada} & \textbf{Resultado} \\
 \hline
 Diseño & Definir un contrato de una entidad por llamada; diseñar la capa determinista en cuatro componentes (\texttt{contract.py}, \texttt{keys.py}, \texttt{plans.py}, \texttt{generate.py}) & Secciones~\ref{subsec:p2-dataset-v6} y~\ref{subsec:p2-capa-deterministica} \\
-Construcción & Generar el \textit{dataset} v6 y ajustar \texttt{CodeT5}; implementar la capa determinista, \texttt{CompositeForeignKeyConstraint} y \texttt{SequentialIdMixin}; integrar el generador al diagramador mediante un servicio y un cliente & Secciones~\ref{subsec:p2-dataset-v6}, \ref{subsec:p2-capa-deterministica}, \ref{subsec:p2-limitaciones-django} y~\ref{sec:integracion-generador} \\
+Construcción & Generar el \textit{dataset} v6 y ajustar \texttt{CodeT5}; implementar la capa determinista, \texttt{CompositeForeignKeyConstraint} y \texttt{SequentialIdMixin}; integrar el generador al diagramador mediante un servicio y un cliente & Secciones~\ref{subsec:p2-dataset-v6}, \ref{subsec:p2-capa-deterministica}, \ref{subsec:p2-limitaciones-django} y~\ref{subsec:p3-arquitectura-servicio} \\
 Evaluación & Medir la coincidencia exacta de atributos (validación y fuera de distribución); comparar con la tabla de tipos; probar la capa determinista (unitarias e integración); probar concurrencia y costo de las secuencias; validar sobre casos de estudio & Secciones~\ref{subsec:entrenamiento-v6}, \ref{subsec:p2-verificacion} y~\ref{sec:caso-estudio-real} \\
 Ajuste & Incorporar la estrategia \textit{surrogate} y documentar los límites hallados & Sección~\ref{subsec:sequential-id-mixin} \\
 \hline
