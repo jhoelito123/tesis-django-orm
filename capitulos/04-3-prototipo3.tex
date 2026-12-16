@@ -22,7 +22,7 @@ Para verificar el efecto de la decodificación voraz (\texttt{num\_beams=1}) y e
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
-\caption{Latencia y factor de aceleración por estrategia de inferencia sobre \texttt{semantic2.json} (8 entidades, 5 repeticiones en CPU, 4 hilos).}
+\caption{Latencia y factor de aceleración por estrategia de inferencia sobre \texttt{semantic2.json} (8 entidades, 5 repeticiones en CPU, 4 hilos)}
 \label{tab:rendimiento-bench-generate}
 \begin{tabular}{p{0.27\textwidth}p{0.08\textwidth}p{0.08\textwidth}p{0.10\textwidth}p{0.13\textwidth}p{0.09\textwidth}p{0.15\textwidth}}
 \hline
@@ -34,6 +34,11 @@ Lote 8 / 4 haces & 8 & 4 & 8 & $6{,}47$ & $3{,}73$ & $1{,}85\times$ (med. $2{,}4
 Lote 8 / voraz & 8 & 1 & 8 & $2{,}44$ & $0{,}13$ & $4{,}90\times$ (med. $4{,}80\times$) \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de las mediciones de rendimiento sobre \texttt{semantic2.json}. Entid. = entidades; DE = desviación estándar; med. = mediana.}
+\end{minipage}
 \end{table}
 
 La combinación de lotes de tamaño 8 y decodificación voraz redujo la latencia de $11{,}97\,\mathrm{s}$ a $2{,}44\,\mathrm{s}$ en media ($4{,}90\times$; mediana de $11{,}62\,\mathrm{s}$ a $2{,}42\,\mathrm{s}$, $4{,}80\times$) sobre un diagrama de 8 entidades en CPU, sin alterar las salidas generadas. Se observa también mayor variabilidad en el lote con 4 haces ($\mathrm{DE} = 3{,}73\,\mathrm{s}$), atribuible a la contención de hilos y memoria en ejecución local sobre CPU.
@@ -59,7 +64,7 @@ El cliente HTTP del generador implementa una tipificación explícita de fallos 
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\caption{Escenarios de error tipificados y verificados en el cliente HTTP del generador.}
+\caption{Escenarios de error tipificados y verificados en el cliente HTTP del generador}
 \label{tab:escenarios-error-434}
 \begin{tabularx}{\textwidth}{
   >{\raggedright\arraybackslash}p{0.23\textwidth}
@@ -74,6 +79,11 @@ Modelo no disponible & HTTP \texttt{503} (\texttt{model\_unavailable}) & Informa
 Carga demasiado grande & HTTP \texttt{413} (\texttt{too\_large}) & Rechaza solicitudes que exceden el tamaño o cantidad de entidades permitidas (\texttt{body\_too\_large} / \texttt{too\_many\_entities}). \\
 Petición o respuesta inválida & HTTP \texttt{400} / \texttt{5xx} (\texttt{bad\_request}, \texttt{server}, \texttt{invalid\_response}) & Reporta errores de formato de solicitud, fallos internos del servidor o respuestas JSON no conformes al esquema esperado. \\ \hline
 \end{tabularx}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la especificación y pruebas del cliente HTTP del generador.}
+\end{minipage}
 \end{table}
 
 Como mejora futura en la capa de interfaz, dado que el cliente ya dispone de la función \texttt{fetchGeneratorHealth} para consultar el \textit{endpoint} \texttt{GET /health} (distinguiendo los estados \texttt{loading}, \texttt{ready}, \texttt{failed} y \texttt{disabled}), se plantea vincular directamente dicha consulta al botón de generación para deshabilitarlo temporalmente o mostrar un indicador de carga mientras CodeT5 completa su inicialización.
@@ -92,7 +102,7 @@ Las pruebas de integración crearon aplicaciones \texttt{Django} a partir de la 
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\caption{Correspondencia entre patrones de \textit{Idioms}, reglas verificadas y pruebas.}
+\caption{Correspondencia entre patrones de \textit{Idioms}, reglas verificadas y pruebas}
 \label{tab:idioms-pruebas}
 \begin{tabular}{p{0.20\textwidth}p{0.34\textwidth}p{0.42\textwidth}}
 \hline
@@ -106,6 +116,11 @@ Las pruebas de integración crearon aplicaciones \texttt{Django} a partir de la 
 \textit{Reflexive} & Clave foránea a la misma tabla, anulable con \texttt{SET\_NULL}, máximo 1 rol, sin soporte sobre clave primaria compuesta & 3 pruebas de \textit{Reflexive} y 2 de error; en \texttt{PostgreSQL}: jerarquía, \texttt{SET NULL} y rechazo de padre inexistente \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de las reglas de transformación verificadas y las pruebas unitarias y de integración sobre \texttt{PostgreSQL}.}
+\end{minipage}
 \end{table}
 
 \paragraph{Limitaciones de las pruebas}
@@ -133,7 +148,7 @@ El esquema comprende 18 entidades. La tabla~\ref{tab:caso-estudio-idioms} indica
 
 \begin{table}[htbp]
 \centering
-\caption{Relaciones del caso de estudio por \textit{Idiom}.}
+\caption{Relaciones del caso de estudio por \textit{Idiom}}
 \label{tab:caso-estudio-idioms}
 \begin{tabular}{lcc}
 \hline
@@ -149,24 +164,39 @@ Es-un (\textit{is-a}) & 0 & 0 \\
 Total & 21 & 2 \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir del análisis de relaciones del caso de estudio.}
+\end{minipage}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{diagramas/captura_1_dbSchema.PNG}
-    \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema institucional universitario.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema institucional universitario}
     \label{fig:esquema-dbs-original}
+    
+    \includegraphics[width=0.95\textwidth]{diagramas/captura_1_dbSchema.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 Tras replicar el modelo en el diagramador basado en \textit{Idioms} (Figura~\ref{fig:diagrama-herramienta}), el motor híbrido procesó el contrato semántico y generó \texttt{models.py} sin intervención manual. La migración inicial sí requirió ajuste manual, por una limitación del orden de las operaciones cuando una clave primaria compuesta incluye una clave foránea y otro modelo la referencia (sección~\ref{subsec:hallazgo-migraciones-orm}).
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/IdiomsDesigner.PNG}
-    \caption{Visualización del modelado estructurado dentro de la herramienta de diseño desarrollada.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Visualización del modelado estructurado dentro de la herramienta de diseño desarrollada}
     \label{fig:diagrama-herramienta}
+    
+    \includegraphics[width=0.85\textwidth]{diagramas/IdiomsDesigner.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 \subsection{Métricas de evaluación}
@@ -482,7 +512,7 @@ Tras aplicar los tres ajustes descritos, la migración se aplicó sobre PostgreS
 
 \begin{table}[htbp]
 \centering
-\caption{Elementos del esquema esperados y obtenidos en PostgreSQL.}
+\caption{Elementos del esquema esperados y obtenidos en PostgreSQL}
 \label{tab:caso-estudio-bd}
 \begin{tabular}{lccc}
 \hline
@@ -494,13 +524,24 @@ Claves primarias & 18 & 18 & 107 \\
 Claves foráneas & 23 & 23 & 107 \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la comparación entre \texttt{models.py}, la base de datos \texttt{PostgreSQL} y el esquema de origen.}
+\end{minipage}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
-    \caption{Esquema relacional resultante en PostgreSQL tras aplicar las migraciones.}
+    \caption{Esquema relacional resultante en PostgreSQL tras aplicar las migraciones}
     \label{fig:esquema-bd-resultado}
+    
+    \includegraphics[width=0.85\textwidth]{diagramas/captura_1_postgres.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia a partir del esquema generado en \texttt{PostgreSQL} tras ejecutar las migraciones.}
+    \end{minipage}
 \end{figure}
 
 Los conteos de la base de datos coincidieron con los esperados y con los del esquema de origen. La verificación se limitó a esos conteos: no se comparó el tipo de dato de cada columna ni la nulabilidad, cuyas diferencias se describen en las observaciones del Listado~\ref{anx:codigo-caso-estudio}. El caso de estudio no implicó despliegue en producción ni cobertura de escenarios fuera del alcance del prototipo.
@@ -510,7 +551,7 @@ Los conteos de la base de datos coincidieron con los esperados y con los del esq
 
 \begin{table}[htbp]
 \centering
-\caption{Resultados del caso de estudio por métrica.}
+\caption{Resultados del caso de estudio por métrica}
 \label{tab:caso-estudio-resultados}
 \begin{tabular}{lcl}
 \hline
@@ -523,6 +564,11 @@ Métrica & Valor & Evidencia \\
 5. Intervención manual & 3 ajustes (migración); 0 (\texttt{models.py}) & Sección~\ref{subsec:hallazgo-migraciones-orm} \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la evaluación del caso de estudio.}
+\end{minipage}
 \end{table}
 
 \newpage
@@ -532,20 +578,30 @@ Para corroborar la versatilidad de la herramienta en dominios con propiedades es
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.82\textwidth]{diagramas/captura_2_dbSchema.PNG}
-    \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema de Estructura Institucional.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Esquema conceptual de origen en formato \texttt{.dbs} del sistema de Estructura Institucional}
     \label{fig:esquema-dbs-original-2}
+    
+    \includegraphics[width=0.82\textwidth]{diagramas/captura_2_dbSchema.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 De igual manera, se replicó el esquema en la herramienta de modelado:
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/IdiomsDesigner_2do.PNG}
-    \caption{Visualización del modelado estructurado dentro de la herramienta de diseño desarrollada.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Visualización del modelado estructurado dentro de la herramienta de diseño desarrollada}
     \label{fig:diagrama-herramienta-2}
+    
+    \includegraphics[width=0.85\textwidth]{diagramas/IdiomsDesigner_2do.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 \newpage
@@ -624,10 +680,15 @@ El motor aplicó las migraciones de forma inmediata y el comando de verificació
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{diagramas/captura_2_postgres.PNG}
-    \caption{Visualización del esquema de estructura institucional instanciado en la base de datos.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Visualización del esquema de estructura institucional instanciado en la base de datos}
     \label{fig:esquema-institucional-bd}
+    
+    \includegraphics[width=0.95\textwidth]{diagramas/captura_2_postgres.PNG}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 \begingroup
@@ -637,7 +698,7 @@ El motor aplicó las migraciones de forma inmediata y el comando de verificació
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\caption{Correspondencia entre las entidades del subsistema de estructura institucional y los modelos generados en Django ORM (\texttt{models.py}).}
+\caption{Correspondencia entre las entidades del subsistema de estructura institucional y los modelos generados en Django ORM (\texttt{models.py})}
 \label{tab:correspondencia-entidad-modelo-2}
 \begin{tabularx}{\textwidth}{
   >{\raggedright\arraybackslash\ttfamily}p{0.27\textwidth}
@@ -654,5 +715,10 @@ pais & Pais & Catálogo / \texttt{AutoField} PK \\
 responsable & Responsable & Clasificaciones múltiples (\texttt{ForeignKey}) \\
 tipo\_responsable & Tipo\_responsable & Catálogo / \texttt{AutoField} PK \\ \hline
 \end{tabularx}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la correspondencia entre el esquema de origen y los modelos generados en \texttt{models.py}.}
+\end{minipage}
 \end{table}
 \endgroup
