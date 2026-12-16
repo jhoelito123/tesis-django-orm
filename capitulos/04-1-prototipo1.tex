@@ -22,7 +22,7 @@ En el primer paso de la metodología (sección~\ref{subsec:prototipos-proceso}) 
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Plan de ejecución del primer prototipo según los pasos de la metodología.}
+\caption{Plan de ejecución del primer prototipo según los pasos de la metodología}
 \label{tab:p1-plan}
 \begin{tabular}{p{3.0cm}p{6.2cm}p{3.2cm}}
 \hline
@@ -34,6 +34,11 @@ Evaluación & Evaluar en modo \textit{zero-shot} y tras cada ajuste (V4, V4.1, V
 Decisión & Con los resultados, definir si se mantenía el enfoque neuronal de extremo a extremo o se rediseñaba & Sección~\ref{subsec:p1-limitaciones} \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la planificación del primer prototipo.}
+\end{minipage}
 \end{table}
 
 \paragraph{Recursos.} Las herramientas del prototipo se describen en la sección~\ref{subsec:p1-herramientas}.
@@ -101,10 +106,15 @@ Una vez obtenida la representación semántica, el componente \texttt{CodeT5Inpu
 De manera general, el proceso de preparación siguió el siguiente flujo:
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.22\textwidth]{diagramas/preparacion_datos_codet5/preparacion_datos_codet5.png}
-    \caption{Flujo general del proceso de preparación de datos para CodeT5.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Flujo general del proceso de preparación de datos para CodeT5}
     \label{fig:preparacion-datos-codet5}
+    
+    \includegraphics[width=0.22\textwidth]{diagramas/preparacion_datos_codet5/preparacion_datos_codet5.png}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 El flujo de conversión empaquetó las estructuras en pares de instrucción, entrada semántica y salida esperada en Django ORM (Anexo~\ref{anx:dataset-ejemplo}):
@@ -123,10 +133,15 @@ El flujo de conversión empaquetó las estructuras en pares de instrucción, ent
 Inicialmente se realizó una evaluación \textit{zero-shot} utilizando el modelo preentrenado \texttt{Salesforce/codet5-base} sin ningún ajuste específico (Anexo~\ref{anx:prueba-zeroshot}). El flujo inicial de experimentación fue el siguiente: 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.22\textwidth]{diagramas/flujo_zero_shot/flujo_zero_shot.png}
-    \caption{Flujo inicial de experimentación mediante generación \textit{zero-shot}.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Flujo inicial de experimentación mediante generación \textit{zero-shot}}
     \label{fig:flujo-zero-shot}
+    
+    \includegraphics[width=0.22\textwidth]{diagramas/flujo_zero_shot/flujo_zero_shot.png}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 Se observó que, aunque el modelo contaba con conocimientos generales de código, presentaba inconsistencias para interpretar la semántica propia de \textit{Idioms}.
@@ -134,10 +149,15 @@ Se observó que, aunque el modelo contaba con conocimientos generales de código
 Por este motivo, se realizó un proceso de \textit{fine-tuning} (Anexo~\ref{anx:script-entrenamiento}) entrenándolo con el conjunto de datos preparado. Como resultado se obtuvo la versión base ajustada denominada \textbf{V4}. Posteriormente, se realizaron experimentos de ajuste incremental generando las versiones \textbf{V4.1} y \textbf{V4.2} para estudiar estrategias frente a múltiples relaciones.
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.25\textwidth]{diagramas/flujo_fine_tuning/flujo_fine_tuning.png}
-    \caption{Flujo empleado para el ajuste fino (\textit{fine-tuning}) y evaluación experimental del modelo.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Flujo empleado para el ajuste fino (\textit{fine-tuning}) y evaluación experimental del modelo}
     \label{fig:flujo-fine-tuning}
+    
+    \includegraphics[width=0.25\textwidth]{diagramas/flujo_fine_tuning/flujo_fine_tuning.png}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
 
 Las iteraciones iniciales (\texttt{V1}--\texttt{V3}) constituyeron ensayos preliminares de estructuración de entrada y generación sintética descartados antes de establecer la línea base \texttt{V4}, por lo que no se conservaron métricas ni curvas de pérdida de dichas pruebas. Los datos generados para las iteraciones del primer prototipo se obtuvieron mediante \texttt{dataset\_generator.py}, sin emplear una partición de validación separada ni registrar curvas de pérdida por época. El script del Anexo~\ref{anx:script-entrenamiento} corresponde al ajuste incremental desde \texttt{V4.1} hacia \texttt{V4.2} (sin acumulación adicional de gradientes al fijarse \texttt{gradient\_accumulation\_steps = 1}).
@@ -145,7 +165,7 @@ Las iteraciones iniciales (\texttt{V1}--\texttt{V3}) constituyeron ensayos preli
 \begin{table}[htbp]
     \centering
     \footnotesize
-    \caption{Protocolo y parámetros registrados en las versiones del primer prototipo.}
+    \caption{Protocolo y parámetros registrados en las versiones del primer prototipo}
     \label{tab:protocolo-p1}
     \begin{tabular}{p{1.5cm}p{2.3cm}p{2.4cm}p{1.3cm}p{1.4cm}p{1.6cm}p{2.3cm}}
         \hline
@@ -157,6 +177,11 @@ Las iteraciones iniciales (\texttt{V1}--\texttt{V3}) constituyeron ensayos preli
         \texttt{V4.2} & \texttt{codet5-django -v4.1} & \texttt{django\_dataset \_v42.jsonl} & 3 & \texttt{1e-5} & 4 / 1 & Sin partición de validación \\
         \hline
     \end{tabular}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia a partir del registro experimental del primer prototipo. LR = tasa de aprendizaje (\textit{learning rate}); Acum. = acumulación de gradientes.}
+    \end{minipage}
 \end{table}
 
 \subsection{Validación del primer prototipo}
