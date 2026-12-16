@@ -7,10 +7,43 @@
 % Márgenes
 \usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=2.5cm]{geometry}
 
-% Gráficos y Colores
+% Gráficos, Colores y Captions estilo APA 7
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{caption}
+\usepackage{chngcntr}
+\usepackage{etoolbox}
+
+% Numeración continua en todo el documento (sin 1.1, 2.1...)
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+
+% Formato APA: etiqueta en negrita, salto de línea y título en cursiva
+\DeclareCaptionFont{apaTitle}{\itshape}
+\AtBeginDocument{%
+  \captionsetup{
+    labelsep=newline,
+    justification=raggedright,
+    singlelinecheck=false
+  }%
+  \captionsetup[figure]{
+    name=Figura,
+    labelfont=bf,
+    textfont=apaTitle
+  }%
+  \captionsetup[table]{
+    name=Tabla,
+    labelfont=bf,
+    textfont=apaTitle
+  }%
+}
+
+% Prefijo "Figura X" y "Tabla X" en los índices de figuras y tablas
+\usepackage[titles]{tocloft}
+\renewcommand{\cftfigpresnum}{Figura }
+\renewcommand{\cfttabpresnum}{Tabla }
+\setlength{\cftfignumwidth}{5.5em}
+\setlength{\cfttabnumwidth}{5em}
 
 % Paquetes para código fuente
 \usepackage{listings}
