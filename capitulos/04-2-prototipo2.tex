@@ -28,7 +28,7 @@ En el primer paso de la metodología (sección~\ref{subsec:prototipos-proceso}) 
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Plan de ejecución del segundo prototipo según los pasos de la metodología.}
+\caption{Plan de ejecución del segundo prototipo según los pasos de la metodología}
 \label{tab:p2-plan}
 \begin{tabular}{p{2.4cm}p{7.0cm}p{3.2cm}}
 \hline
@@ -40,6 +40,11 @@ Evaluación & Medir la coincidencia exacta de atributos (validación y fuera de 
 Ajuste & Incorporar la estrategia \textit{surrogate} y documentar los límites hallados & Sección~\ref{subsec:sequential-id-mixin} \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la planificación del segundo prototipo.}
+\end{minipage}
 \end{table}
 
 \paragraph{Recursos.} Entrenamiento del modelo en Google Colab con una GPU NVIDIA T4 (sección~\ref{subsec:entrenamiento-v6}); desarrollo, pruebas y mediciones en un equipo con Intel Core i5-6400, 8\,GB de RAM y PostgreSQL 16.2 (sección~\ref{subsec:sequential-id-mixin}).
@@ -70,7 +75,7 @@ Un experimento negativo de control sobre \texttt{semantic2.json} (8 entidades y 
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\caption{Configuración de entrenamiento, hiperparámetros y resultados obtenidos en CodeT5 v6.}
+\caption{Configuración de entrenamiento, hiperparámetros y resultados obtenidos en CodeT5 v6}
 \label{tab:hiperparametros-v6}
 \begin{tabular}{p{0.34\textwidth}p{0.60\textwidth}}
 \hline
@@ -88,13 +93,18 @@ Exact Match en validación (\textit{val}) & $100\%$ (\texttt{50/50}) \\
 Exact Match fuera de distribución (\textit{OOD}) & $100\%$ (\texttt{50/50}) \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir del registro de entrenamiento y evaluación de \texttt{CodeT5 v6}. \textit{OOD} = fuera de distribución (\textit{out-of-distribution}).}
+\end{minipage}
 \end{table}
 
 \begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\caption{Resultados del experimento negativo de control sobre \texttt{semantic2.json} (8 entidades, 10 campos esperados).}
+\caption{Resultados del experimento negativo de control sobre \texttt{semantic2.json} (8 entidades, 10 campos esperados)}
 \label{tab:experimento-control-c413}
 \begin{tabular}{p{0.26\textwidth}p{0.26\textwidth}p{0.42\textwidth}}
 \hline
@@ -104,6 +114,11 @@ Envío conjunto (1 \textit{prompt}, 208 tokens) & 12 líneas generadas; 7 faltan
 Una llamada por entidad (8 peticiones, 32--45 tokens) & 8/8 entidades correctas & Coincidencia exacta en campos y tipos para \texttt{User}, \texttt{Pais}, \texttt{Phone}, \texttt{Estudiante}, \texttt{Teacher}, \texttt{Teacherpartnership}, \texttt{Rol} y \texttt{User\_Rol}. \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir del experimento de control sobre \texttt{semantic2.json}.}
+\end{minipage}
 \end{table}
 
 
@@ -125,7 +140,7 @@ En \textit{historic-reflexive}, las dos claves foráneas de la historia se gener
 \begin{table}[htbp]
     \centering
     \footnotesize
-    \caption{Reglas generadas para los 6 patrones de \textit{Idioms} (respaldadas por pruebas unitarias y contra \texttt{PostgreSQL} 16.2).}
+    \caption{Reglas generadas para los 6 patrones de \textit{Idioms} (respaldadas por pruebas unitarias y contra \texttt{PostgreSQL} 16.2)}
     \label{tab:reglas-6-idioms}
     \begin{tabular}{p{2.1cm}p{2.3cm}p{3.6cm}p{1.6cm}p{1.7cm}p{3.2cm}}
         \hline
@@ -144,11 +159,18 @@ En \textit{historic-reflexive}, las dos claves foráneas de la historia se gener
         \textit{Historic-reflexive} & Reflexiva a historia & Dos \texttt{ForeignKey} (una por rol, sufijos \texttt{\_0} y \texttt{\_1}) dentro de la clave compuesta de la historia más identificador secuencial & \texttt{CASCADE} & No anulable & Registra pares entre dos instancias de la entidad; pierde historial al borrar una parte. Exige 2 roles; sin soporte en clave compuesta. \\
         \hline
     \end{tabular}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia a partir de las reglas de generación de la capa determinista y las pruebas unitarias y de integración con \texttt{PostgreSQL} 16.2.}
+    \end{minipage}
 \end{table}
 
 \begin{table}[htbp]
     \centering
     \footnotesize
+    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final}
+    \label{tab:comparativa-prototipos}
     \begin{tabular}{|p{3.5cm}|p{5.2cm}|p{5.2cm}|}
         \hline
         \textbf{Dimensión de Análisis} & \textbf{Primer Prototipo (Enfoque Neuronal Puro)} & \textbf{Segundo Prototipo (Arquitectura Híbrida)} \\
@@ -162,8 +184,11 @@ En \textit{historic-reflexive}, las dos claves foráneas de la historia se gener
         \textbf{Exactitud (\textit{Exact Match})} & Valoración cualitativa sobre generación integral ante múltiples relaciones y casos fuera de dominio (métrica no equiparable directamente). & 100 \% por atributo sobre los 8 tipos canónicos, incluidos nombres de entidades y atributos no vistos en el entrenamiento (200 atributos; IC 95 \% [98,1--100]); 31,4 \% con expresiones de tipo ajenas a esos 8 (Anexo~\ref{anx:experimento-c410}). No mide el archivo completo. \\
         \hline
     \end{tabular}
-    \caption{Comparativa evolutiva entre el primer prototipo y la arquitectura híbrida final. Cada prototipo se evaluó con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
-    \label{tab:comparativa-prototipos}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia. Cada prototipo se evaluó con distinto alcance y unidad de medición; las cifras de exactitud no son directamente comparables entre sí.}
+    \end{minipage}
 \end{table}
 
 \subsection{Soluciones a las limitaciones del ORM de Django y PostgreSQL}
@@ -203,7 +228,7 @@ En la Tabla~\ref{tab:costo-sequential-id} se registran los tiempos y rendimiento
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Comparación de tiempo y rendimiento entre \texttt{SequentialIdMixin} y estrategia \textit{surrogate}.}
+\caption{Comparación de tiempo y rendimiento entre \texttt{SequentialIdMixin} y estrategia \textit{surrogate}}
 \label{tab:costo-sequential-id}
 \begin{tabular}{ccccccc}
 \hline
@@ -214,8 +239,12 @@ En la Tabla~\ref{tab:costo-sequential-id} se registran los tiempos y rendimiento
 8 & 1600 & 3,35 & 478 & 0,59 & 2703 & 5,65 \\
 \hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Mediana de 3 repeticiones; una conexión por hilo; hilos 1, 4 y 8. Elaboración propia a partir de las pruebas de concurrencia y rendimiento.}
+\end{minipage}
 \end{table}
-\noindent\footnotesize{Mediana de 3 repeticiones; una conexión por hilo; hilos 1, 4 y 8.}
 
 \subsection{Verificación y pruebas del prototipo}
 \label{subsec:p2-verificacion}
