@@ -23,7 +23,7 @@ La Tabla~\ref{tab:trazabilidad-metodologica} sintetiza la correspondencia entre 
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Matriz de trazabilidad entre objetivos específicos, actividades, instrumentos, entregables e indicadores.}
+\caption{Matriz de trazabilidad entre objetivos específicos, actividades, instrumentos, entregables e indicadores}
 \label{tab:trazabilidad-metodologica}
 \begin{tabular}{p{2.3cm}p{2.7cm}p{2.4cm}p{2.6cm}p{3.0cm}}
 \hline
@@ -33,8 +33,14 @@ La Tabla~\ref{tab:trazabilidad-metodologica} sintetiza la correspondencia entre 
 \textbf{OE2:} Diseñar el algoritmo de conversión de los elementos del árbol de análisis a la sintaxis del ORM de Django & Definición de etapas: validación, orden de claves, planes relacionales y ensamblado & Pseudocódigo y reglas de transformación por patrón & Arquitectura híbrida y tabla de reglas por \textit{idiom} & Reglas documentadas para los seis \textit{idioms} y criterios de \texttt{on\_delete} \\
 \textbf{OE3:} Implementar el módulo de generación de código para las clases de \texttt{models.py}, con campos y restricciones (\texttt{on\_delete}) & Ajuste de \texttt{CodeT5}, generación de campos y comparación con tabla de tipos & Experimento comparativo de atributos (\texttt{pytest}) & Módulo generador de modelos y reporte comparativo & Exactitud por coincidencia exacta medida en ambas condiciones \\
 \textbf{OE4:} Implementar las reglas de validación y restricción para las cardinalidades y las propiedades de los campos & Codificación de reglas de cardinalidad, claves primarias/foráneas compuestas y propiedades de campo por patrón & Pruebas unitarias por patrón relacional (\texttt{pytest}) & Capa determinista de validación y restricciones & Cada patrón y regla cuenta con pruebas unitarias verificadas \\
-\textbf{OE5:} Realizar pruebas unitarias y de integración para validar el código generado & Diseño de casos por \textit{idiom} y ejecución de migraciones reales & \texttt{pytest} + \texttt{PostgreSQL 16.2} + \texttt{Vitest} & Informe de pruebas y reporte de cobertura & \texttt{193} pruebas en \texttt{Python} y \texttt{20} en cliente aprobadas; cobertura del \texttt{99\%} \\\hline
+\textbf{OE5:} Realizar pruebas unitarias y de integración para validar el código generado & Diseño de casos por \textit{idiom} y ejecución de migraciones reales & \texttt{pytest} + \texttt{PostgreSQL 16.2} + \texttt{Vitest} & Informe de pruebas y reporte de cobertura & \texttt{193} pruebas en \texttt{Python} y \texttt{20} en cliente aprobadas; cobertura del \texttt{99\%} \\
+\hline
 \end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\textwidth}
+    {\footnotesize \textit{Nota.} Elaboración propia a partir de la planificación metodológica y los resultados de validación del proyecto.}
+\end{minipage}
 \end{table}
 
 \section{Metodología de Desarrollo - Basada en prototipos}
@@ -74,8 +80,13 @@ El enfoque se eligió porque la viabilidad de generar modelos con CodeT5 era inc
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.85\textwidth]{diagramas/diagrama_proceso_metodologia/diagrama_proceso_metodologia.png}
-    \caption{Diagrama del proceso iterativo de desarrollo basado en prototipos.}
-    {\footnotesize Fuente: Elaboración propia.}
+    \caption{Diagrama del proceso iterativo de desarrollo basado en prototipos}
     \label{fig:proceso-metodologia}
+    
+    \includegraphics[width=0.85\textwidth]{diagramas/diagrama_proceso_metodologia/diagrama_proceso_metodologia.png}
+    
+    \par\vspace{4pt}
+    \begin{minipage}{\textwidth}
+        {\footnotesize \textit{Nota.} Elaboración propia.}
+    \end{minipage}
 \end{figure}
